@@ -1,0 +1,4 @@
+- [X] implement the customer time setup(25mins / 10 mins)....
+- [X] Optimize the time position
+- [X] When time count down, player cant change the time
+- [ ] When finish get the reward point

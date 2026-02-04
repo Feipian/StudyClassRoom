@@ -1,0 +1,125 @@
+[gd_scene load_steps=5 format=3 uid="uid://cyi31sgwo4opo"]
+
+[ext_resource type="Script" uid="uid://df2nwuauhf3l8" path="res://main_menu.gd" id="1_06t4h"]
+[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_7vrkn"]
+[ext_resource type="Texture2D" uid="uid://dbfkv4yt41ue7" path="res://asset/ChatGPT Image Jan 24, 2026, 04_01_36 PM.png" id="2_fu7sn"]
+[ext_resource type="AudioStream" uid="uid://bgchokhmh6gkv" path="res://asset/music/mixkit-camera-shutter-click-1133.wav" id="4_jix8l"]
+
+[node name="Main Menu" type="Node2D"]
+script = ExtResource("1_06t4h")
+
+[node name="Background" type="Sprite2D" parent="."]
+position = Vector2(585.504, 327.7)
+scale = Vector2(0.737625, 0.641211)
+texture = ExtResource("2_fu7sn")
+region_enabled = true
+region_rect = Rect2(0, 0, 1536, 1024)
+
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_right = 1147.0
+offset_bottom = 653.0
+color = Color(0, 0, 0, 0.698039)
+
+[node name="Button Manager" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Label" type="Label" parent="."]
+offset_left = 359.0
+offset_top = 98.0
+offset_right = 809.0
+offset_bottom = 152.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_outline_size = 20
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 51
+text = "Start Study and Share!!"
+horizontal_alignment = 1
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+offset_right = 1155.0
+offset_bottom = 650.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+
+[node name="Selecter_Start" type="Label" parent="CenterContainer/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 30
+text = ">"
+
+[node name="OptionName_Start" type="Label" parent="CenterContainer/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 40
+text = "Start"
+
+[node name="CenterContainer2" type="CenterContainer" parent="."]
+offset_left = 521.0
+offset_top = 353.0
+offset_right = 689.0
+offset_bottom = 425.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer2"]
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+
+[node name="Selecter_Options" type="Label" parent="CenterContainer2/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 30
+text = ">"
+
+[node name="OptionName_Options" type="Label" parent="CenterContainer2/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 40
+text = "Options"
+
+[node name="CenterContainer3" type="CenterContainer" parent="."]
+offset_left = 498.0
+offset_top = 420.0
+offset_right = 626.0
+offset_bottom = 475.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer3"]
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+
+[node name="Selecter_Exit" type="Label" parent="CenterContainer3/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 30
+text = ">"
+
+[node name="OptionName_Exit" type="Label" parent="CenterContainer3/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 40
+text = "Exit"
+
+[node name="ClickSound" type="AudioStreamPlayer2D" parent="."]
+stream = ExtResource("4_jix8l")
+volume_db = 23.771

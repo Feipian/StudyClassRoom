@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3 uid="uid://bmx0fp4sy0b8r"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_v321d"]
+
+[node name="Room" type="Node2D"]
+
+[node name="Background" type="Sprite2D" parent="."]
+
+[node name="Wall" type="StaticBody2D" parent="."]
+position = Vector2(-5, -1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Wall"]
+shape = SubResource("RectangleShape2D_v321d")
+
+[node name="Furniture" type="Node2D" parent="."]
+
+[node name="Desk" type="Sprite2D" parent="Furniture"]
+
+[node name="Chair" type="Sprite2D" parent="Furniture"]
+
+[node name="BookShelf" type="Sprite2D" parent="Furniture"]
