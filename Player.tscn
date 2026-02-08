@@ -1,0 +1,28 @@
+[gd_scene load_steps=5 format=3 uid="uid://xcwvbegu0o30"]
+
+[ext_resource type="Script" uid="uid://dylfl7tnenybi" path="res://Player.gd" id="1_kpjcp"]
+[ext_resource type="Texture2D" uid="uid://sc8v0smnmsfu" path="res://asset/characters/Gemini_Generated_Image_9vxd1j9vxd1j9vxd-removebg-preview.png" id="2_kne1u"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_ws1cr"]
+radius = 81.9199
+height = 382.294
+
+[sub_resource type="SceneReplicationConfig" id="SceneReplicationConfig_kpjcp"]
+properties/0/path = NodePath(".:position")
+properties/0/spawn = true
+properties/0/replication_mode = 1
+
+[node name="Character" type="CharacterBody2D"]
+texture_filter = 1
+scale = Vector2(0.0317383, 0.0366211)
+script = ExtResource("1_kpjcp")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_kne1u")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(1.52588e-05, 27.3068)
+shape = SubResource("CapsuleShape2D_ws1cr")
+
+[node name="MultiplayerSynchronizer" type="MultiplayerSynchronizer" parent="."]
+replication_config = SubResource("SceneReplicationConfig_kpjcp")

@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://by6hrvh1ylwad" path="res://study_logic.gd" id="2_fr4yl"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wg6uv"]
-size = Vector2(311, 209)
+size = Vector2(72.5, 59.5)
 
 [node name="StudyScene" type="Node2D"]
 
@@ -17,53 +17,63 @@ offset_bottom = 40.0
 mouse_filter = 2
 
 [node name="TimerLabel" type="Label" parent="CanvasLayer"]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -141.0
-offset_top = 34.0
-offset_right = 142.0
-offset_bottom = 135.0
-grow_horizontal = 2
+offset_left = 102.0
+offset_top = 9.0
+offset_right = 178.0
+offset_bottom = 46.0
 theme_override_fonts/font = ExtResource("1_fr4yl")
-theme_override_font_sizes/font_size = 50
+theme_override_font_sizes/font_size = 22
 text = "25:00"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="FocusLabel" type="Label" parent="CanvasLayer"]
-offset_left = 16.0
-offset_top = 16.0
-offset_right = 140.0
-offset_bottom = 39.0
+offset_left = 39.0
+offset_top = 17.0
+offset_right = 89.0
+offset_bottom = 32.0
+theme_override_font_sizes/font_size = 8
 text = "Focus (min)"
 
 [node name="StudyTimeSpinBox" type="SpinBox" parent="CanvasLayer"]
-offset_left = 152.0
-offset_top = 12.0
-offset_right = 260.0
-offset_bottom = 44.0
+offset_left = 195.0
+offset_top = 20.0
+offset_right = 282.0
+offset_bottom = 51.0
+scale = Vector2(0.5, 0.5)
 min_value = 1.0
 max_value = 180.0
 value = 25.0
 
+[node name="RewardLabel" type="Label" parent="CanvasLayer"]
+offset_left = 261.0
+offset_top = 21.0
+offset_right = 297.0
+offset_bottom = 35.0
+theme_override_font_sizes/font_size = 10
+text = "Stars: 0"
+
 [node name="DeskArea" type="Area2D" parent="."]
-position = Vector2(7, -328)
+position = Vector2(-121, -483)
 script = ExtResource("1_wg6uv")
 
 [node name="ColorRect" type="ColorRect" parent="DeskArea"]
-offset_left = 198.0
-offset_top = 544.0
-offset_right = 355.0
-offset_bottom = 692.0
+offset_left = 154.0
+offset_top = 547.0
+offset_right = 225.0
+offset_bottom = 607.0
 mouse_filter = 2
 
 [node name="DeskAreaCollisionShape2D" type="CollisionShape2D" parent="DeskArea"]
-position = Vector2(275, 616)
+position = Vector2(189, 577)
 shape = SubResource("RectangleShape2D_wg6uv")
 
 [node name="StudyLogic" type="Node" parent="."]
 script = ExtResource("2_fr4yl")
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+_spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
+spawn_path = NodePath("..")
 
 [connection signal="value_changed" from="CanvasLayer/StudyTimeSpinBox" to="StudyLogic" method="_on_study_time_spin_box_value_changed"]
 [connection signal="input_event" from="DeskArea" to="DeskArea" method="_on_input_event"]
