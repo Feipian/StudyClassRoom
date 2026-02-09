@@ -1,13 +1,42 @@
-[gd_scene load_steps=2 format=3 uid="uid://bqx7k2lobby01"]
+[gd_scene load_steps=2 format=3 uid="uid://b0boliwjhe2vg"]
 
-[ext_resource type="Script" path="res://lobby.gd" id="1_lobby"]
+[sub_resource type="GDScript" id="GDScript_vho1f"]
+script/source = "extends Control
+
+@onready var status_label: Label = $VBox/StatusLabel
+@onready var start_button: Button = $VBox/StartButton
+
+func _ready() -> void:
+	GameManager.current_scene_path = \"res://Lobby.tscn\"
+	if multiplayer.is_server():
+		status_label.text = \"Hosting. Others can join anytime, then start.\"
+		start_button.visible = true
+		start_button.pressed.connect(_on_start_pressed)
+		multiplayer.peer_connected.connect(_on_peer_connected)
+	else:
+		status_label.text = \"Waiting for host to start...\"
+		start_button.visible = false
+
+func _on_peer_connected(peer_id: int) -> void:
+	GameManager.send_switch_scene_to_peer(peer_id, GameManager.current_scene_path)
+
+@rpc(\"authority\", \"call_local\")
+func request_start_game() -> void:
+	GameManager.current_scene_path = \"res://StudyScene.tscn\"
+	get_tree().change_scene_to_file(\"res://StudyScene.tscn\")
+
+func _on_start_pressed() -> void:
+	request_start_game.rpc()
+"
 
 [node name="Lobby" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-script = ExtResource("1_lobby")
+grow_horizontal = 2
+grow_vertical = 2
+script = SubResource("GDScript_vho1f")
 
 [node name="VBox" type="VBoxContainer" parent="."]
 layout_mode = 1

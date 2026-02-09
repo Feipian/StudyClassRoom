@@ -3,12 +3,20 @@ extends CharacterBody2D
 @export var speed = 150.0
 var target_position = Vector2.ZERO
 
-func _ready():
-	# Start by staying where you are
-	target_position = position
+func _enter_tree() -> void:
+	# Only set authority from name when name is a peer id (e.g. "2"); scene root may be "Character".
+	if name.is_valid_int():
+		set_multiplayer_authority(int(name))
 
-func _input(event):
-	# If the screen is tapped or mouse is clicked
+func _ready() -> void:
+	target_position = position
+	# Ensure this peer controls its own character (replicated spawn may not sync authority).
+	if name.is_valid_int() and int(name) == multiplayer.get_unique_id():
+		set_multiplayer_authority(multiplayer.get_unique_id())
+
+func _input(event: InputEvent) -> void:
+	if not is_multiplayer_authority():
+		return
 	if event is InputEventMouseButton and event.pressed:
 		target_position = get_global_mouse_position()
 

@@ -5,11 +5,11 @@ const CLICK_SOUND = preload("res://asset/music/mixkit-camera-shutter-click-1133.
 @onready var selector_one = $CenterContainer/HBoxContainer/Selecter_Start
 @onready var selector_two = $CenterContainer2/HBoxContainer/Selecter_Options
 @onready var selector_three = $CenterContainer3/HBoxContainer/Selecter_Exit
+@onready var selector_Four = $CenterContainer4/HBoxContainer/Selecter_LaunchServer
 @onready var status_label: Label = $StatusLabel
 
 var current_selection := 0
-var peer := ENetMultiplayerPeer.new()
-var is_connecting := false  # true while waiting for server (client)
+var is_connecting := false
 
 
 
@@ -28,6 +28,7 @@ func set_current_selection(current_selection):
 	selector_one.text = ''
 	selector_two.text = ''
 	selector_three.text = ''
+	selector_Four.text = ''
 	
 	if current_selection==0:
 		selector_one.text = ">"
@@ -35,18 +36,18 @@ func set_current_selection(current_selection):
 		selector_two.text = ">"
 	elif current_selection ==2:
 		selector_three.text = ">"
+	elif current_selection ==3:
+		selector_Four.text = ">"
 	
 	pass
 func _process(_delta: float) -> void:
 	if is_connecting:
 		return  # ignore input while connecting
 	if Input.is_action_just_pressed("ui_down"):
-		current_selection = (current_selection + 1) % 3
+		current_selection = (current_selection + 1) % 4
 		set_current_selection(current_selection)
 	if Input.is_action_just_pressed("ui_up"):
-		current_selection -= 1
-		if current_selection < 0:
-			current_selection = 2
+		current_selection = (current_selection -1 + 4 ) % 4
 		set_current_selection(current_selection)
 	if Input.is_action_just_pressed("ui_accept"):
 		SoundManager.play_sound(CLICK_SOUND)
@@ -57,32 +58,15 @@ func _process(_delta: float) -> void:
 				_on_options_pressed()
 			2:
 				_on_quit_pressed()
+			3: 
+				_on_launchServer_pressed()
 
 
-const PORT := 1234
-const DEFAULT_HOST := "127.0.0.1"
-
+func _on_launchServer_pressed() -> void:
+	NetworkController.create_game()
 func _on_start_pressed() -> void:
-	# Start = Host or Join: try to host first; if port in use, join and wait for server.
-	var err: int = peer.create_server(PORT, 4)
-	if err == OK:
-		# We are the host
-		multiplayer.multiplayer_peer = peer
-		get_tree().change_scene_to_file("res://Lobby.tscn")
-		print("Host started. In Lobby.")
-		return
-	# Port in use or other error -> assume server exists, join as client
-	_set_connecting(true)
-	peer = ENetMultiplayerPeer.new()
-	err = peer.create_client(DEFAULT_HOST, PORT)
-	if err != OK:
-		_set_connecting(false)
-		status_label.text = "Cannot connect (err: %d). Is host running?" % err
-		print("Cannot connect: ", err)
-		return
-	multiplayer.multiplayer_peer = peer
-	multiplayer.connected_to_server.connect(_on_connected_to_server)
-	multiplayer.connection_failed.connect(_on_connection_failed)
+	# Delegate scene switching to NetworkController
+	NetworkController.load_game("res://StudyScene.tscn")
 
 func _set_connecting(value: bool) -> void:
 	is_connecting = value

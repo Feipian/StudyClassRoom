@@ -37,9 +37,39 @@ theme_override_font_sizes/font_size = 22
 text = "Start Study and Share!!"
 horizontal_alignment = 1
 
+[node name="CenterContainer4" type="CenterContainer" parent="."]
+offset_left = 111.0
+offset_top = 74.0
+offset_right = 197.0
+offset_bottom = 112.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer4"]
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+
+[node name="Selecter_LaunchServer" type="Label" parent="CenterContainer4/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 30
+text = ">"
+
+[node name="OptionName_Start" type="Label" parent="CenterContainer4/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 18
+text = "Launch Server"
+
 [node name="CenterContainer" type="CenterContainer" parent="."]
-offset_right = 318.0
-offset_bottom = 176.0
+offset_left = 112.0
+offset_top = 96.0
+offset_right = 198.0
+offset_bottom = 134.0
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer"]
 custom_minimum_size = Vector2(30, 0)
@@ -61,13 +91,13 @@ theme_override_constants/shadow_offset_x = 9
 theme_override_constants/shadow_offset_y = 8
 theme_override_constants/shadow_outline_size = 9
 theme_override_font_sizes/font_size = 18
-text = "Start"
+text = "Start (Join Game)"
 
 [node name="CenterContainer2" type="CenterContainer" parent="."]
-offset_left = 86.0
-offset_top = 82.0
-offset_right = 254.0
-offset_bottom = 154.0
+offset_left = 69.0
+offset_top = 103.0
+offset_right = 237.0
+offset_bottom = 175.0
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer2"]
 custom_minimum_size = Vector2(30, 0)
@@ -99,10 +129,10 @@ offset_bottom = 165.0
 theme_override_font_sizes/font_size = 12
 
 [node name="CenterContainer3" type="CenterContainer" parent="."]
-offset_left = 87.0
-offset_top = 122.0
-offset_right = 215.0
-offset_bottom = 177.0
+offset_left = 71.0
+offset_top = 136.0
+offset_right = 199.0
+offset_bottom = 191.0
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer3"]
 custom_minimum_size = Vector2(30, 0)
