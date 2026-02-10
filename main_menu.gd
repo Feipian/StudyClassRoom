@@ -18,28 +18,31 @@ var is_connecting := false
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	set_current_selection(0)
+	_update_button_labels()
 
-	
-	pass # Replace with function body.
+func _update_button_labels() -> void:
+	# Update button text based on whether this is a host or client
+	if NetworkController.server_active:
+		selector_one.text = "IN LOBBY"  # Host: already in lobby (this shouldn't show in main menu)
+	else:
+		selector_one.text = ">"   # Client: join a server
 
 
 
-func set_current_selection(current_selection):
+func set_current_selection(idx):
 	selector_one.text = ''
 	selector_two.text = ''
 	selector_three.text = ''
 	selector_Four.text = ''
 	
-	if current_selection==0:
+	if idx==0:
 		selector_one.text = ">"
-	elif current_selection ==1:
+	elif idx ==1:
 		selector_two.text = ">"
-	elif current_selection ==2:
+	elif idx ==2:
 		selector_three.text = ">"
-	elif current_selection ==3:
+	elif idx ==3:
 		selector_Four.text = ">"
-	
-	pass
 func _process(_delta: float) -> void:
 	if is_connecting:
 		return  # ignore input while connecting
@@ -63,16 +66,24 @@ func _process(_delta: float) -> void:
 
 
 func _on_launchServer_pressed() -> void:
-	NetworkController.create_game()
+	print("Host: creating server")
+	var error = NetworkController.create_game()
+	if error:
+		print("Failed to create server: ", error)
+		return
+	print("Server created! Host is now in the game lobby.")
+	_update_button_labels()  # Update the "START GAME" button label
 	
 func _on_start_pressed() -> void:
 	# If this instance is the server (host), pressing Start should begin the game.
-	# Otherwise, attempt to join the server (lobby).
+	# Otherwise, show room list or attempt to join the default server.
 	if NetworkController.server_active:
-		print("Host detected: starting the game")
-		NetworkController.start_game()
+		print("Host detected: host button should not be available on main menu")
+		# Host should be in Lobby scene, not main menu
+		return
 	else:
-		# Delegate joining the game to NetworkController
+		# This is a client: attempt to join the default server
+		print("Client: attempting to join server")
 		NetworkController.join_game()
 
 func _set_connecting(value: bool) -> void:

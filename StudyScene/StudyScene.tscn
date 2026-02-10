@@ -1,17 +1,17 @@
 [gd_scene load_steps=8 format=3 uid="uid://dvqolx36s2ypm"]
 
-[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="1_fr4yl"]
-[ext_resource type="Script" uid="uid://bujcnlsl3w54s" path="res://desk_area.gd" id="1_wg6uv"]
-[ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://study_scene.gd" id="1_ws1cr"]
-[ext_resource type="Script" uid="uid://by6hrvh1ylwad" path="res://study_logic.gd" id="2_fr4yl"]
-[ext_resource type="Script" uid="uid://bt0nd2tgmm5mv" path="res://high_level_multiplayer_spawner.gd" id="5_mnpym"]
-[ext_resource type="PackedScene" uid="uid://xcwvbegu0o30" path="res://Player.tscn" id="5_rai32"]
+[ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://study_scene.gd" id="1_e6uks"]
+[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_3r2ow"]
+[ext_resource type="Script" uid="uid://bujcnlsl3w54s" path="res://StudyScene/desk_area.gd" id="3_o8qqy"]
+[ext_resource type="Script" uid="uid://by6hrvh1ylwad" path="res://study_logic.gd" id="4_1k1js"]
+[ext_resource type="Script" uid="uid://bt0nd2tgmm5mv" path="res://high_level_multiplayer_spawner.gd" id="5_wg6j0"]
+[ext_resource type="PackedScene" uid="uid://xcwvbegu0o30" path="res://Player.tscn" id="6_17dpw"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wg6uv"]
 size = Vector2(72.5, 59.5)
 
 [node name="StudyScene" type="Node2D"]
-script = ExtResource("1_ws1cr")
+script = ExtResource("1_e6uks")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
@@ -25,7 +25,7 @@ offset_left = 102.0
 offset_top = 9.0
 offset_right = 178.0
 offset_bottom = 46.0
-theme_override_fonts/font = ExtResource("1_fr4yl")
+theme_override_fonts/font = ExtResource("2_3r2ow")
 theme_override_font_sizes/font_size = 22
 text = "25:00"
 horizontal_alignment = 1
@@ -59,7 +59,7 @@ text = "Stars: 0"
 
 [node name="DeskArea" type="Area2D" parent="."]
 position = Vector2(-121, -483)
-script = ExtResource("1_wg6uv")
+script = ExtResource("3_o8qqy")
 
 [node name="ColorRect" type="ColorRect" parent="DeskArea"]
 offset_left = 154.0
@@ -73,13 +73,13 @@ position = Vector2(189, 577)
 shape = SubResource("RectangleShape2D_wg6uv")
 
 [node name="StudyLogic" type="Node" parent="."]
-script = ExtResource("2_fr4yl")
+script = ExtResource("4_1k1js")
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
 _spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
 spawn_path = NodePath("..")
-script = ExtResource("5_mnpym")
-network_player = ExtResource("5_rai32")
+script = ExtResource("5_wg6j0")
+network_player = ExtResource("6_17dpw")
 
 [connection signal="value_changed" from="CanvasLayer/StudyTimeSpinBox" to="StudyLogic" method="_on_study_time_spin_box_value_changed"]
 [connection signal="input_event" from="DeskArea" to="DeskArea" method="_on_input_event"]

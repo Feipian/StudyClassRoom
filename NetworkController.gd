@@ -60,50 +60,29 @@ func create_game():
 	server_active = true
 	print("Server created successfully. Server ID: ", multiplayer.get_unique_id())
 	
-func join_game(address = ""):
-	if address.is_empty():
-		address = DEFAULT_SERVER_IP
+	# Host automatically joins their own lobby
+	print("Host: loading Lobby scene")
+	get_tree().change_scene_to_file("res://Lobby.tscn")
+	
+func join_game(ip := "127.0.0.1") -> void:
+	peer = ENetMultiplayerPeer.new()
+	var error = peer.create_client(ip, PORT)
 
-	# If user didn't provide an address and there's no local server active,
-	# refuse to join. This prevents joining a game when no server exists.
-	if address == DEFAULT_SERVER_IP and not server_active:
-		print("Join blocked: no local server is active and no remote address was provided.")
-		print("HINT: Start a server with NetworkController.create_game() before joining, or pass the server IP to join_game(address).")
-		_show_connection_error()
-		return -1
-	
-	print("Attempting to join server at " + address + ":" + str(PORT))
-	_connection_failed = false
-	var client_peer = ENetMultiplayerPeer.new()
-	var error = client_peer.create_client(address, PORT)
-	if error:
-		print("Failed to create client peer: " + str(error))
-		return error
+	if error != OK:
+		print("Failed to connect:", error)
+		return
 
-	multiplayer.multiplayer_peer = client_peer
-	print("Client peer created. Waiting for connection to server...")
+	multiplayer.multiplayer_peer = peer
 	
-	# Wait for connection confirmation from the server (with timeout)
-	var connection_timeout = 5.0  # 5 second timeout
-	var elapsed = 0.0
-	while elapsed < connection_timeout and multiplayer.get_unique_id() == 0 and not _connection_failed:
-		await get_tree().create_timer(0.1).timeout
-		elapsed += 0.1
-		if elapsed < connection_timeout:
-			print("Waiting for server connection... (" + str(int(elapsed)) + "s)")
-	
-	if _connection_failed or multiplayer.get_unique_id() == 0:
-		print("ERROR: Failed to connect to server at ", address, ":", PORT)
-		print("HINT: Make sure a server is running. Call NetworkController.create_game() in the server instance first!")
-		remove_multiplayer_peer()
-		# Show error message to user
-		_show_connection_error()
-		return -1
-	
-	print("Successfully connected to server. Your unique ID: " + str(multiplayer.get_unique_id()))
+	# Change the scene for every peer
+	change_scene_to_study()
 
-	# Stay in the lobby. The server/host will call start_game() to load the scene for everyone.
-	print("Joined lobby. Waiting for host to start the game.")
+
+@rpc("authority", "call_local")
+func change_scene_to_study():
+	print("Changing to study scene on peer:", multiplayer.get_unique_id())
+	get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
+
 
 func _show_connection_error() -> void:
 	# Visual feedback that connection failed
