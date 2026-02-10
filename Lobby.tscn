@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3 uid="uid://b0boliwjhe2vg"]
+[gd_scene load_steps=2 format=3 uid="uid://cobfb7h8yuvvb"]
 
 [sub_resource type="GDScript" id="GDScript_vho1f"]
 script/source = "extends Control

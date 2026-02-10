@@ -64,30 +64,21 @@ func _process(_delta: float) -> void:
 
 func _on_launchServer_pressed() -> void:
 	NetworkController.create_game()
+	
 func _on_start_pressed() -> void:
-	# Delegate scene switching to NetworkController
-	NetworkController.load_game("res://StudyScene.tscn")
+	# If this instance is the server (host), pressing Start should begin the game.
+	# Otherwise, attempt to join the server (lobby).
+	if NetworkController.server_active:
+		print("Host detected: starting the game")
+		NetworkController.start_game()
+	else:
+		# Delegate joining the game to NetworkController
+		NetworkController.join_game()
 
 func _set_connecting(value: bool) -> void:
 	is_connecting = value
 	if status_label:
 		status_label.text = "Connecting... Waiting for server." if value else ""
-
-func _on_connected_to_server() -> void:
-	multiplayer.connected_to_server.disconnect(_on_connected_to_server)
-	multiplayer.connection_failed.disconnect(_on_connection_failed)
-	_set_connecting(false)
-	if status_label:
-		status_label.text = "Joined! Loading..."
-	# Server will send us which scene to load (Lobby or StudyScene) via GameManager RPC.
-
-func _on_connection_failed() -> void:
-	multiplayer.connected_to_server.disconnect(_on_connected_to_server)
-	multiplayer.connection_failed.disconnect(_on_connection_failed)
-	_set_connecting(false)
-	if status_label:
-		status_label.text = "Connection failed. Try again or start as host."
-	print("Connection failed.")
 
 func _on_options_pressed() -> void:
 	# Options is no longer used for join; reserve for settings later.

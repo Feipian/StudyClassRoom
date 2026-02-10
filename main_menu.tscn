@@ -126,7 +126,9 @@ offset_left = 40.0
 offset_top = 145.0
 offset_right = 280.0
 offset_bottom = 165.0
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 16
+text = "Server status will appear here."
+horizontal_alignment = 1
 
 [node name="CenterContainer3" type="CenterContainer" parent="."]
 offset_left = 71.0

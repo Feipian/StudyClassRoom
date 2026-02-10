@@ -1,9 +1,10 @@
 extends Node2D
 
-
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	NetworkController.player_loaded.rpc_id(1) # Tell the server that this peer has loaded.
+	print("StudyScene loaded on peer id:", multiplayer.get_unique_id())
+	# Tell the server that this peer has loaded the scene
+	NetworkController.player_loaded.rpc_id(1)
 
 
 # Called only on the server.	
