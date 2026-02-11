@@ -200,10 +200,23 @@ func join_game(ip := "127.0.0.1") -> int:
 	return OK
 
 
-@rpc("authority", "call_local")
+@rpc("any_peer", "call_local")
 func change_scene_to_study():
 	print("Changing to study scene on peer:", multiplayer.get_unique_id())
+	
+	# Stop server broadcasting when game starts
+	if multiplayer.is_server():
+		_stop_broadcasting_server()
+	
 	get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
+
+func _stop_broadcasting_server() -> void:
+	"""Stop broadcasting server presence"""
+	var broadcast_timer = get_node_or_null("ServerBroadcastTimer")
+	if broadcast_timer:
+		broadcast_timer.queue_free()
+		print("Server stopped broadcasting presence")
+
 
 
 func _show_connection_error() -> void:
@@ -283,24 +296,9 @@ func player_loaded():
 	print("player_loaded() called for sender:", sender_id)
 
 	if multiplayer.is_server():
-		# Server should spawn the player for the sending peer.
-		var scene = get_tree().get_current_scene()
-		var spawner: Node = null
-		if scene:
-			if scene.has_node("MultiplayerSpawner"):
-				spawner = scene.get_node("MultiplayerSpawner")
-			elif scene.has_method("get_spawner"):
-				spawner = scene.call("get_spawner")
-
-			if spawner:
-				print("Server spawning player for id:", sender_id)
-				spawner.spawn_player(sender_id)
-			else:
-				print("Server: spawner not found; queueing spawn for id:", sender_id)
-				_pending_spawn_requests.append(sender_id)
-		else:
-			print("Server: no current scene when player_loaded received; queueing spawn.")
-			_pending_spawn_requests.append(sender_id)
+		# MultiplayerSpawner already handles spawning when peer connects
+		# No need to spawn again here - just log that we're ready
+		print("Server: Peer ", sender_id, " has loaded the scene, ready to play")
 	else:
 		# Clients don't spawn other players here.
 		print("Client received player_loaded acknowledgement (no action). Sender:", sender_id)
