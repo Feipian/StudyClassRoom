@@ -34,6 +34,13 @@ var _pending_spawn_requests: Array = []
 # Track connection state for client
 var _connection_failed: bool = false
 
+# Server discovery system
+signal server_discovered(server_info)  # Signal when a new server is found
+var available_servers = {}  # Dictionary of {ip: server_info}
+var discovery_socket: UDPServer
+const DISCOVERY_PORT = 7001
+var discovering_servers: bool = false
+
 @onready var status_label: Label = $StatusLabel # Reference to the status label in the scene
 
 
@@ -48,6 +55,94 @@ func set_client_generate_role_on_connect(enabled: bool) -> void:
 	client_generate_role_on_connect = enabled
 	print("client_generate_role_on_connect set to", enabled)
 
+# ========== SERVER DISCOVERY ==========
+
+func start_server_discovery() -> void:
+	"""Start listening for server broadcasts"""
+	if discovering_servers:
+		print("Already discovering servers")
+		return
+	
+	discovering_servers = true
+	available_servers.clear()
+	
+	print("Starting server discovery on port ", DISCOVERY_PORT)
+	
+	# Create a UDP server to receive broadcasts
+	discovery_socket = UDPServer.new()
+	if discovery_socket.listen(DISCOVERY_PORT) != OK:
+		print("ERROR: Failed to listen on discovery port ", DISCOVERY_PORT)
+		discovering_servers = false
+		return
+	
+	print("Discovery socket listening on port ", DISCOVERY_PORT)
+	
+	# Update UI periodically
+	var discovery_timer = Timer.new()
+	add_child(discovery_timer)
+	discovery_timer.name = "DiscoveryTimer"
+	discovery_timer.wait_time = 0.1
+	discovery_timer.timeout.connect(_on_discovery_timer_timeout)
+	discovery_timer.start()
+
+func stop_server_discovery() -> void:
+	"""Stop listening for server broadcasts"""
+	discovering_servers = false
+	if discovery_socket:
+		discovery_socket.close()
+		discovery_socket = null
+	
+	# Stop the discovery timer
+	var timer = get_node_or_null("DiscoveryTimer")
+	if timer:
+		timer.queue_free()
+	
+	print("Stopped server discovery")
+
+func _on_discovery_timer_timeout() -> void:
+	"""Check for incoming server discovery packets"""
+	if not discovery_socket or not discovering_servers:
+		return
+	
+	# Check if there are any connections (UDP connections are virtual in Godot)
+	if discovery_socket.is_connection_available():
+		var connection = discovery_socket.take_connection()
+		if connection:
+			var packet_data = connection.get_packet()
+			var sender_ip = connection.get_connected_host()
+			
+			var packet_string = packet_data.get_string_from_utf8()
+			print("Received discovery packet from ", sender_ip, " - ", packet_string)
+			
+			# Parse server info: "SERVER_INFO:name:player_count"
+			if packet_string.begins_with("SERVER_INFO:"):
+				var parts = packet_string.split(":")
+				if parts.size() >= 3:
+					var server_name = parts[1]
+					var player_count = int(parts[2]) if parts[2].is_valid_int() else 0
+					
+					var server_info = {
+						"ip": sender_ip,
+						"name": server_name,
+						"player_count": player_count,
+						"port": PORT
+					}
+					
+					available_servers[sender_ip] = server_info
+					print("Found server: ", server_info)
+					server_discovered.emit(server_info)
+
+func broadcast_server_info() -> void:
+	"""Server broadcasts its presence (call this periodically on server)"""
+	if not server_active or not multiplayer.is_server():
+		return
+	
+	# For now, just log that server is running
+	# In a real implementation, you'd send UDP packets to discovery service
+	var server_info_str = "SERVER_INFO:%s:%d" % [player_info.get("name", "Server"), len(players)]
+	print("Server broadcasting: ", server_info_str)
+
+# ========== GAME FUNCTIONS ==========
 
 func create_game():
 	print("Creating game server on port: ", PORT)
@@ -60,22 +155,49 @@ func create_game():
 	server_active = true
 	print("Server created successfully. Server ID: ", multiplayer.get_unique_id())
 	
+	# Register the server/host as a player
+	var playerId = multiplayer.get_unique_id()
+	players[playerId] = player_info
+	print("Host registered as player with ID: ", playerId)
+	
+	# Start broadcasting server presence for discovery
+	_start_broadcasting_server()
+	
 	# Host automatically joins their own lobby
 	print("Host: loading Lobby scene")
 	get_tree().change_scene_to_file("res://Lobby.tscn")
+
+func _start_broadcasting_server() -> void:
+	"""Periodically broadcast server info for client discovery"""
+	var broadcast_timer = Timer.new()
+	add_child(broadcast_timer)
+	broadcast_timer.name = "ServerBroadcastTimer"
+	broadcast_timer.wait_time = 1.0  # Broadcast every second
+	broadcast_timer.timeout.connect(broadcast_server_info)
+	broadcast_timer.start()
+	print("Server started broadcasting presence")
 	
-func join_game(ip := "127.0.0.1") -> void:
+func join_game(ip := "127.0.0.1") -> int:
 	peer = ENetMultiplayerPeer.new()
 	var error = peer.create_client(ip, PORT)
 
 	if error != OK:
 		print("Failed to connect:", error)
-		return
+		return error
 
 	multiplayer.multiplayer_peer = peer
 	
-	# Change the scene for every peer
-	change_scene_to_study()
+	# Register the client as a player locally
+	var playerId = multiplayer.get_unique_id()
+	players[playerId] = player_info
+	print("Client registered as player with ID: ", playerId)
+	
+	# Wait for connection to establish, then load lobby
+	#await multiplayer.connected_to_server
+	print("Client: loading Lobby scene")
+	get_tree().change_scene_to_file("res://Lobby.tscn")
+	
+	return OK
 
 
 @rpc("authority", "call_local")
