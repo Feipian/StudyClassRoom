@@ -103,17 +103,12 @@ func _on_back_pressed() -> void:
 	"""Go back to main menu"""
 	get_tree().change_scene_to_file("res://main_menu.tscn")
 
-@rpc("any_peer", "call_local")
-func request_start_game() -> void:
-	# Only the server should process this request
+func _on_start_pressed() -> void:
+	# Only server can start the game
 	if not multiplayer.is_server():
-		print("Client requested game start, forwarding to server...")
-		request_start_game.rpc_id(1)  # Send to server (peer 1)
+		print("ERROR: Only server can start the game!")
 		return
 	
 	print("Server: Broadcasting scene change to all peers")
-	# Server tells everyone to change scene
+	# Server tells everyone (including itself) to change scene
 	NetworkController.change_scene_to_study.rpc()
-
-func _on_start_pressed() -> void:
-	request_start_game.rpc()
