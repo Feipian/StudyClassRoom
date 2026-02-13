@@ -139,10 +139,15 @@ func broadcast_server_info() -> void:
 	if not server_active or not multiplayer.is_server():
 		return
 	
-	# For now, just log that server is running
-	# In a real implementation, you'd send UDP packets to discovery service
+	# Broadcast using UDP to the discovery port
 	var server_info_str = "SERVER_INFO:%s:%d" % [player_info.get("name", "Server"), len(players)]
 	print("Server broadcasting: ", server_info_str)
+	
+	# Create UDP socket to broadcast
+	var udp = PacketPeerUDP.new()
+	udp.connect_to_host("255.255.255.255", DISCOVERY_PORT)  # Broadcast address
+	udp.put_packet(server_info_str.to_utf8_buffer())
+	udp.close()
 
 # ========== GAME FUNCTIONS ==========
 

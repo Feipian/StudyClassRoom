@@ -8,7 +8,7 @@ extends Control
 @onready var back_button: Button = $VBox/ButtonContainer/BackButton
 
 var selected_server_ip: String = ""
-var available_ips = ["127.0.0.1", "localhost"]
+var available_ips = []  # Start with empty list, discover servers dynamically
 var server_status_indicator: ColorRect
 var is_connecting: bool = false
 
@@ -60,8 +60,8 @@ func _setup_server_view() -> void:
 
 func _setup_client_view() -> void:
 	"""Configure UI for client"""
-	status_label.text = "Choose a server to join:"
-	server_status_indicator.color = Color.DARK_GRAY
+	status_label.text = "Searching for servers..."
+	server_status_indicator.color = Color.YELLOW
 	
 	start_button.visible = false
 	room_list.visible = true
@@ -74,7 +74,27 @@ func _setup_client_view() -> void:
 	back_button.pressed.connect(_on_back_pressed)
 	room_list.item_clicked.connect(_on_room_selected)
 	
+	# Start server discovery
+	NetworkController.start_server_discovery()
+	NetworkController.server_discovered.connect(_on_server_discovered)
+	
 	_refresh_server_list()
+	
+	# Auto-refresh periodically
+	var refresh_timer = Timer.new()
+	add_child(refresh_timer)
+	refresh_timer.wait_time = 2.0
+	refresh_timer.timeout.connect(_refresh_server_list)
+	refresh_timer.start()
+
+func _on_server_discovered(server_info: Dictionary) -> void:
+	"""Called when a server is discovered"""
+	print("Server discovered: ", server_info)
+	var server_ip = server_info.get("ip", "")
+	if server_ip != "" and not available_ips.has(server_ip):
+		available_ips.append(server_ip)
+		_refresh_server_list()
+		status_label.text = "Found server: " + server_ip
 
 func _set_server_ready() -> void:
 	"""Update server status to ready"""
@@ -87,12 +107,29 @@ func _on_room_selected(index: int) -> void:
 	if index < available_ips.size():
 		selected_server_ip = available_ips[index]
 		print("Selected server IP: ", selected_server_ip)
+		server_status_indicator.color = Color.BLUE
+		status_label.text = "Ready to connect to: " + selected_server_ip
 
 func _refresh_server_list() -> void:
 	"""Update the room list with available server IPs"""
 	room_list.clear()
-	for ip in available_ips:
-		room_list.add_item(ip)
+	
+	if available_ips.size() == 0:
+		room_list.add_item("No servers found")
+		server_status_indicator.color = Color.RED
+		status_label.text = "No servers available"
+	else:
+		for ip in available_ips:
+			var display_name = ip
+			# Check if we have server info for this IP
+			if NetworkController.available_servers.has(ip):
+				var server_info = NetworkController.available_servers[ip]
+				var player_count = server_info.get("player_count", 0)
+				display_name = "%s (%d players)" % [ip, player_count]
+			room_list.add_item(display_name)
+		
+		server_status_indicator.color = Color.GREEN
+		status_label.text = "Found %d server(s)" % available_ips.size()
 
 func _on_refresh_pressed() -> void:
 	"""Refresh server list"""
@@ -130,7 +167,15 @@ func _on_join_pressed() -> void:
 
 func _on_back_pressed() -> void:
 	"""Go back to main menu"""
+	# Stop server discovery if we were searching
+	if not multiplayer.is_server():
+		NetworkController.stop_server_discovery()
 	get_tree().change_scene_to_file("res://main_menu.tscn")
+
+func _exit_tree() -> void:
+	"""Clean up when leaving the scene"""
+	if not multiplayer.is_server():
+		NetworkController.stop_server_discovery()
 
 func _on_start_pressed() -> void:
 	"""Start the game (server only)"""

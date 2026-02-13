@@ -81,9 +81,9 @@ func _on_start_pressed() -> void:
 		# Host should be in Lobby scene, not main menu
 		return
 	else:
-		# This is a client: attempt to join the default server
-		print("Client: attempting to join server")
-		NetworkController.join_game()
+		# This is a client: go to lobby to find servers
+		print("Client: going to lobby to find servers")
+		get_tree().change_scene_to_file("res://Lobby.tscn")
 
 func _set_connecting(value: bool) -> void:
 	is_connecting = value
