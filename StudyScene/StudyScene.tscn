@@ -74,7 +74,9 @@ shape = SubResource("RectangleShape2D_wg6uv")
 [node name="StudyLogic" type="Node" parent="."]
 script = ExtResource("4_1k1js")
 
-[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+[node name="Players" type="Node2D" parent="."]
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="Players"]
 _spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
 spawn_path = NodePath("..")
 script = ExtResource("5_wg6j0")

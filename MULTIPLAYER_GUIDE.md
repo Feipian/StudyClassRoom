@@ -20,10 +20,10 @@ Low-level multiplayer in Godot means directly using the `MultiplayerAPI` and net
 
 ```
 Server (Peer ID: 1)          Client 1 (Peer ID: 12345)       Client 2 (Peer ID: 67890)
-    |                               |                              |
-    |------- ENetMultiplayerPeer ---|------- ENetMultiplayerPeer ---|
-    |                               |                              |
-    Connected                    Connected                      Connected
+	|                               |                              |
+	|------- ENetMultiplayerPeer ---|------- ENetMultiplayerPeer ---|
+	|                               |                              |
+	Connected                    Connected                      Connected
 ```
 
 ---

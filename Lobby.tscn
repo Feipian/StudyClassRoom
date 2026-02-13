@@ -7,8 +7,6 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 script = ExtResource("1_abcde")
 
 [node name="VBox" type="VBoxContainer" parent="."]
@@ -16,50 +14,38 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 5.0
-offset_top = 5.0
-offset_right = -5.0
-offset_bottom = -5.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 3
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
 
 [node name="StatusLabel" type="Label" parent="VBox"]
-custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
 text = "Loading..."
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="VBox"]
+layout_mode = 2
 
 [node name="RoomList" type="ItemList" parent="VBox"]
-custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="ButtonHBox" type="HBoxContainer" parent="VBox"]
-custom_minimum_size = Vector2(0, 25)
+[node name="ButtonContainer" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
-theme_override_constants/separation = 2
 
-[node name="RefreshButton" type="Button" parent="VBox/ButtonHBox"]
-custom_minimum_size = Vector2(50, 20)
+[node name="RefreshButton" type="Button" parent="VBox/ButtonContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 text = "Refresh"
 
-[node name="JoinButton" type="Button" parent="VBox/ButtonHBox"]
-custom_minimum_size = Vector2(50, 20)
+[node name="JoinButton" type="Button" parent="VBox/ButtonContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 text = "Join"
 
-[node name="BackButton" type="Button" parent="VBox/ButtonHBox"]
-custom_minimum_size = Vector2(50, 20)
+[node name="BackButton" type="Button" parent="VBox/ButtonContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
 text = "Back"
 
 [node name="StartButton" type="Button" parent="VBox"]
-custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "Start"
+text = "Start Game"

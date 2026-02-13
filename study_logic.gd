@@ -20,16 +20,25 @@ const SETTINGS_KEY_TOTAL_SESSIONS := "total_sessions"
 const SETTINGS_KEY_TOTAL_POINTS := "total_points"
 
 func _ready() -> void:
-	
-	# Tell the server this peer is generated
-	NetworkController.player_loaded.rpc_id(1)
-	# 2. Setup local UI and data
+	# Setup local UI and data FIRST (doesn't require network)
 	load_settings()
 	if studyTimeSpinBox:
 		studyTimeSpinBox.value = max(1, int(study_duration / 60))
 		time_left = study_duration
 	update_label()
 	update_reward_label()
+	
+	# IMPORTANT: Wait for scene tree to finish initializing
+	# This ensures StudyScene and all its children are fully ready
+	await tree_entered
+	print("✓ StudyLogic is fully in the scene tree")
+	
+	# NOW it's safe to call RPCs and request player data
+	await get_tree().process_frame
+	print("✓ Process frame passed, scene is fully initialized")
+	
+	# Tell the server this peer has fully loaded the scene
+	NetworkController.player_loaded.rpc_id(1)
 
 # --- STUDY LOGIC ---
 

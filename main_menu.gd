@@ -68,11 +68,10 @@ func _process(_delta: float) -> void:
 func _on_launchServer_pressed() -> void:
 	print("Host: creating server")
 	var error = NetworkController.create_game()
-	if error:
+	if error != OK:
 		print("Failed to create server: ", error)
 		return
-	print("Server created! Host is now in the game lobby.")
-	_update_button_labels()  # Update the "START GAME" button label
+	print("Server created! Transitioning to lobby...")
 	
 func _on_start_pressed() -> void:
 	# If this instance is the server (host), pressing Start should begin the game.
