@@ -43,7 +43,6 @@ var discovery_socket: UDPServer
 const DISCOVERY_PORT = 7001
 var discovering_servers: bool = false
 
-@onready var status_label: Label = $StatusLabel # Reference to the status label in the scene
 
 
 func _ready():
@@ -96,7 +95,7 @@ func stop_server_discovery() -> void:
 	
 	# Stop the discovery timer
 	var timer = get_node_or_null("DiscoveryTimer")
-	if timer:
+	if timer: 
 		timer.queue_free()
 	
 	print("Stopped server discovery")
@@ -108,16 +107,18 @@ func _on_discovery_timer_timeout() -> void:
 	
 	# Check if there are any connections (UDP connections are virtual in Godot)
 	if discovery_socket.is_connection_available():
+		print("DEBUG: Connection available on discovery socket")
 		var connection = discovery_socket.take_connection()
 		if connection:
 			var packet_data = connection.get_packet()
 			var sender_ip = connection.get_connected_host()
 			
 			var packet_string = packet_data.get_string_from_utf8()
-			print("Received discovery packet from ", sender_ip, " - ", packet_string)
+			print("✓ Received discovery packet from ", sender_ip, " - ", packet_string)
 			
 			# Parse server info: "SERVER_INFO:name:player_count"
 			if packet_string.begins_with("SERVER_INFO:"):
+				print("  → Valid server info format")
 				var parts = packet_string.split(":")
 				if parts.size() >= 3:
 					var server_name = parts[1]
@@ -127,12 +128,20 @@ func _on_discovery_timer_timeout() -> void:
 						"ip": sender_ip,
 						"name": server_name,
 						"player_count": player_count,
-						"port": PORT
+						"port": PORT,
+						"last_seen": Time.get_ticks_msec()  # Track when server was last discovered
 					}
 					
 					available_servers[sender_ip] = server_info
-					print("Found server: ", server_info)
+					print("  ✓ Server info stored: ", server_info)
+					print("  → Emitting server_discovered signal")
 					server_discovered.emit(server_info)
+				else:
+					print("  ERROR: Invalid packet format. Parts: ", parts)
+			else:
+				print("  ERROR: Packet doesn't start with SERVER_INFO: - ", packet_string)
+	else:
+		print("DEBUG: No connection available (this is normal - called 10x per second)")
 
 func broadcast_server_info() -> void:
 	"""Server broadcasts its presence (call this periodically on server)"""
@@ -145,9 +154,16 @@ func broadcast_server_info() -> void:
 	
 	# Create UDP socket to broadcast
 	var udp = PacketPeerUDP.new()
-	udp.connect_to_host("255.255.255.255", DISCOVERY_PORT)  # Broadcast address
+	# 1) Broadcast to the network (helps LAN clients)
+	udp.connect_to_host("255.255.255.255", DISCOVERY_PORT)
 	udp.put_packet(server_info_str.to_utf8_buffer())
 	udp.close()
+
+	# 2) Also send directly to localhost for same-machine testing
+	var loopback = PacketPeerUDP.new()
+	loopback.connect_to_host(DEFAULT_SERVER_IP, DISCOVERY_PORT)
+	loopback.put_packet(server_info_str.to_utf8_buffer())
+	loopback.close()
 
 # ========== GAME FUNCTIONS ==========
 
@@ -205,25 +221,49 @@ func _start_broadcasting_server() -> void:
 	print("Server started broadcasting presence")
 	
 func join_game(ip := "127.0.0.1") -> int:
+	print("\n" + "=".repeat(60))
+	print("CLIENT: join_game() called with IP: ", ip)
+	print("=".repeat(60))
+	
+	# Create client peer
 	peer = ENetMultiplayerPeer.new()
+	print("Created new ENetMultiplayerPeer")
+	
 	var error = peer.create_client(ip, PORT)
+	print("peer.create_client() returned error: ", error, " (OK=0)")
 
 	if error != OK:
-		print("Failed to connect:", error)
+		print("❌ Failed to connect:", error)
 		return error
 
+	# Set as the multiplayer peer
 	multiplayer.multiplayer_peer = peer
+	print("✓ multiplayer.multiplayer_peer set")
+	
+	# Check peer status immediately
+	print("Immediately after setting peer:")
+	print("  - multiplayer.is_server(): ", multiplayer.is_server())
+	print("  - peer.get_connection_status(): ", peer.get_connection_status())
+	print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
 	
 	# Register the client as a player locally
 	var playerId = multiplayer.get_unique_id()
 	players[playerId] = player_info
-	print("Client registered as player with ID: ", playerId)
+	print("✓ Client registered as player with ID: ", playerId)
 	
 	# Wait for connection to establish, then load lobby
-	#await multiplayer.connected_to_server
-	print("Client: loading Lobby scene")
+	print("CLIENT: Waiting for server connection...")
+	await multiplayer.connected_to_server
+	
+	print("✓ CLIENT: Connected to server!")
+	print("  - multiplayer.is_server(): ", multiplayer.is_server())
+	print("  - peer.get_connection_status(): ", peer.get_connection_status())
+	print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
+	
+	print("CLIENT: loading Lobby scene")
 	get_tree().change_scene_to_file("res://Lobby.tscn")
 	
+	print("=".repeat(60))
 	return OK
 
 
@@ -298,9 +338,7 @@ func load_game(game_scene_path: String, generate_local: bool = false) -> void:
 	get_tree().change_scene_to_file(game_scene_path)
 	# Small delay to allow the scene nodes to initialize
 	await get_tree().create_timer(0.05).timeout
-	if generate_local:
-		print("Client: generate_local requested, creating local character.")
-		generate_character()
+	# Character generation is now handled by StudyScene._ready()
 	# Notify the server that this peer has loaded the scene
 	# This RPC goes to the server (peer id 1)
 	if multiplayer.get_unique_id() != 1:
@@ -308,9 +346,54 @@ func load_game(game_scene_path: String, generate_local: bool = false) -> void:
 		player_loaded.rpc_id(1)
 
 func generate_character():
-	# Logic to generate a character for the player
-	print("Generating character for player: " + str(multiplayer.get_unique_id()))
-	# Add your character generation logic here
+	"""Debug automatic spawning and check connected peers"""
+	print("NetworkController.generate_character() called for peer: ", multiplayer.get_unique_id())
+	print("Connected peers in players dict: ", players.keys())
+	print("Multiplayer peer count: ", multiplayer.get_peers().size())
+	print("Multiplayer unique ID: ", multiplayer.get_unique_id())
+	
+	# Check if MultiplayerSpawner is working
+	var spawner = get_node_or_null("/root/StudyScene/Players/MultiplayerSpawner")
+	if spawner:
+		print("MultiplayerSpawner found. Auto-spawn enabled: ", spawner.auto_spawn)
+		print("Spawnable scenes: ", spawner.get_spawnable_scenes())
+		print("Spawn path: ", spawner.spawn_path)
+	else:
+		print("ERROR: MultiplayerSpawner not found!")
+
+func generate_character_for_peer(peer_id: int):
+	"""Debug and manually spawn if auto-spawn fails"""
+	print("generate_character_for_peer called for peer: ", peer_id)
+	print("Is server: ", multiplayer.is_server())
+	print("Current peer ID: ", multiplayer.get_unique_id())
+	
+	# Check if auto-spawn is working, if not, manually spawn
+	var players_node = get_node_or_null("/root/StudyScene/Players")
+	if players_node:
+		print("Players node children count: ", players_node.get_child_count())
+		for child in players_node.get_children():
+			print("  - Child: ", child.name, " (type: ", child.get_class(), ")")
+		
+		# If no player character found, manually spawn
+		var existing_player = players_node.get_node_or_null(str(peer_id))
+		if not existing_player and multiplayer.is_server():
+			print("No character found for peer ", peer_id, ", manually spawning...")
+			manual_spawn_character(peer_id)
+
+func manual_spawn_character(peer_id: int):
+	"""Manual character spawning as fallback"""
+	var players_node = get_node_or_null("/root/StudyScene/Players")
+	if not players_node:
+		print("ERROR: Players node not found!")
+		return
+	
+	print("Manually spawning character for peer: ", peer_id)
+	var player_scene = load("res://Player.tscn")
+	var player = player_scene.instantiate()
+	player.name = str(peer_id)
+	player.set_multiplayer_authority(peer_id)
+	players_node.add_child(player)
+	print("✓ Manually spawned player ", peer_id)
 
 
 # Every peer will call this on the server when they have loaded the game scene.
@@ -323,9 +406,8 @@ func player_loaded():
 	print("player_loaded() called for sender:", sender_id)
 
 	if multiplayer.is_server():
-		# MultiplayerSpawner already handles spawning when peer connects
-		# No need to spawn again here - just log that we're ready
 		print("Server: Peer ", sender_id, " has loaded the scene, ready to play")
+		# Character generation is now handled by StudyScene._ready()
 	else:
 		# Clients don't spawn other players here.
 		print("Client received player_loaded acknowledgement (no action). Sender:", sender_id)

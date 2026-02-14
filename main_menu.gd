@@ -81,8 +81,10 @@ func _on_start_pressed() -> void:
 		# Host should be in Lobby scene, not main menu
 		return
 	else:
-		# This is a client: go to lobby to find servers
-		print("Client: going to lobby to find servers")
+		# Client flow: DO NOT create a client peer yet.
+		# Start discovery and go to lobby; we'll create the client peer on Join.
+		print("Client: starting server discovery and entering lobby...")
+		NetworkController.start_server_discovery()
 		get_tree().change_scene_to_file("res://Lobby.tscn")
 
 func _set_connecting(value: bool) -> void:
