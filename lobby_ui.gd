@@ -1,18 +1,22 @@
 extends Control
 
+# Preload scenes for faster transitions
+const STUDY_SCENE = preload("res://StudyScene/StudyScene.tscn")
+
 @onready var status_label: Label = $VBox/StatusLabel
 @onready var start_button: Button = $VBox/StartButton
 @onready var room_list: ItemList = $VBox/RoomList
 @onready var join_button: Button = $VBox/ButtonContainer/JoinButton
 @onready var refresh_button: Button = $VBox/ButtonContainer/RefreshButton
 @onready var back_button: Button = $VBox/ButtonContainer/BackButton
+@onready var ip_input: LineEdit = $VBox/ManualIPContainer/IPInput
+@onready var join_ip_button: Button = $VBox/ManualIPContainer/JoinIPButton
+@onready var port_input: LineEdit = $VBox/PortContainer/PortInput
 
 var selected_server_ip: String = ""
 var available_ips = []  # Start with empty list, discover servers dynamically
 var server_status_indicator: ColorRect
 var is_connecting: bool = false
-var ip_input: LineEdit
-var join_ip_button: Button
 
 func _ready() -> void:
 	print("\n" + "=".repeat(60))
@@ -125,6 +129,12 @@ func _setup_server_view() -> void:
 	
 	start_button.pressed.connect(_on_start_pressed)
 	
+	# Connect to multiplayer signals to update player count
+	if not multiplayer.peer_connected.is_connected(_on_player_connected):
+		multiplayer.peer_connected.connect(_on_player_connected)
+	if not multiplayer.peer_disconnected.is_connected(_on_player_disconnected):
+		multiplayer.peer_disconnected.connect(_on_player_disconnected)
+	
 	# Mark server as ready after brief delay
 	await get_tree().create_timer(0.5).timeout
 	_set_server_ready()
@@ -167,8 +177,10 @@ func _setup_client_view() -> void:
 	
 	print("Button signals connected")
 
-	# Add manual IP join UI
-	_create_manual_ip_join()
+	# Connect manual IP join button
+	if not join_ip_button.pressed.is_connected(_on_join_ip_pressed):
+		join_ip_button.pressed.connect(_on_join_ip_pressed)
+		print("✓ Connected join_ip_button.pressed")
 	
 	# Start server discovery
 	print("Starting server discovery...")
@@ -225,37 +237,6 @@ func _on_server_discovered(server_info: Dictionary) -> void:
 	else:
 		print("ERROR: Server IP is empty!")
 
-func _create_manual_ip_join() -> void:
-	"""Create a small input to manually join via IP when discovery fails"""
-	var button_container = $VBox/ButtonContainer
-	if button_container == null:
-		print("ERROR: ButtonContainer not found, cannot add manual IP join")
-		return
-
-	var hbox := HBoxContainer.new()
-	hbox.name = "ManualIPContainer"
-	hbox.add_theme_constant_override("separation", 5)
-	button_container.add_child(hbox)
-
-	var label := Label.new()
-	label.text = "Manual IP:"
-	label.custom_minimum_size = Vector2(0, 40)
-	hbox.add_child(label)
-
-	ip_input = LineEdit.new()
-	ip_input.placeholder_text = "127.0.0.1"
-	ip_input.custom_minimum_size = Vector2(200, 40)
-	hbox.add_child(ip_input)
-
-	join_ip_button = Button.new()
-	join_ip_button.text = "Join by IP"
-	join_ip_button.tooltip_text = "Connect to a server directly by IP address"
-	join_ip_button.custom_minimum_size = Vector2(200, 40)
-	join_ip_button.pressed.connect(_on_join_ip_pressed)
-	hbox.add_child(join_ip_button)
-
-	print("✓ Manual IP join UI added")
-
 func _on_join_ip_pressed() -> void:
 	"""Join server using IP from input field"""
 	if is_connecting:
@@ -268,17 +249,26 @@ func _on_join_ip_pressed() -> void:
 		ip = ip_input.text.strip_edges()
 
 	if ip == "":
-		status_label.text = "❌ Please enter an IP address (e.g., 127.0.0.1)"
-		server_status_indicator.color = Color.RED
-		print("❌ VALIDATION FAILED: Empty IP input")
-		return
+		# set default 127.0.0.1
+		ip = "127.0.0.1"
 
-	print("→ Attempting manual join to: ", ip)
+	# Get port from input, default to 7000
+	var port = 7000
+	if port_input:
+		var port_text = port_input.text.strip_edges()
+		if port_text != "":
+			port = int(port_text)
+			if port < 1 or port > 65535:
+				status_label.text = "❌ Invalid port (must be 1-65535)"
+				server_status_indicator.color = Color.RED
+				print("❌ VALIDATION FAILED: Port out of range: ", port)
+				return
+	print("→ Attempting manual join to: ", ip, ":", port)
 	is_connecting = true
 	server_status_indicator.color = Color.YELLOW
-	status_label.text = "Connecting to " + ip + "..."
+	status_label.text = "Connecting to " + ip + ":" + str(port) + "..."
 
-	var error = await NetworkController.join_game(ip)
+	var error = await NetworkController.join_game(ip, port)
 	print("→ join_game(manual) returned error code: ", error, " (OK=0)")
 
 	if error != OK:
@@ -287,21 +277,41 @@ func _on_join_ip_pressed() -> void:
 		is_connecting = false
 		print("❌ ERROR: Failed to join via IP with code: ", error)
 	else:
-		print("✓ join_game(manual) succeeded, waiting for connection...")
-		# Wait briefly for scene transition
-		await get_tree().create_timer(1.0).timeout
-		if get_tree().current_scene and get_tree().current_scene.name != "Lobby":
-			print("✓ Successfully joined game scene (manual IP)")
-		else:
-			server_status_indicator.color = Color.RED
-			status_label.text = "Connection timeout"
+		print("✓ join_game(manual) succeeded!")
+		server_status_indicator.color = Color.GREEN
+		status_label.text = "✓ Connected! Transitioning to study scene..."
+		
+		# NetworkController.join_game() handles the scene transition
+		print("✓ Successfully joined server, NetworkController will change scene")
+		
 		is_connecting = false
 
 func _set_server_ready() -> void:
 	"""Update server status to ready"""
 	server_status_indicator.color = Color.GREEN
-	status_label.text = "🟢 Server ready! Waiting for players to join."
+	_update_server_status()
 	print("Server is ready for connections")
+
+func _update_server_status() -> void:
+	"""Update server status with connected player count"""
+	var connected_peers = multiplayer.get_peers()
+	var player_count = connected_peers.size() + 1  # +1 for server
+	
+	status_label.text = "🟢 Server ready! Players connected: " + str(player_count)
+	
+	# Enable start button only when there are players (optional - can remove this check)
+	# start_button.disabled = player_count < 2
+	start_button.disabled = false
+
+func _on_player_connected(peer_id: int) -> void:
+	"""Called when a player connects to the server"""
+	print("Player connected:", peer_id)
+	_update_server_status()
+
+func _on_player_disconnected(peer_id: int) -> void:
+	"""Called when a player disconnects from the server"""
+	print("Player disconnected:", peer_id)
+	_update_server_status()
 
 func _on_room_selected(index: int) -> void:
 	"""Called when a room is selected"""
@@ -418,9 +428,17 @@ func _on_join_pressed() -> void:
 	print("→ Attempting to join: ", selected_server_ip)
 	is_connecting = true
 	server_status_indicator.color = Color.YELLOW
-	status_label.text = "Connecting to " + selected_server_ip + "..."
 	
-	var error = await NetworkController.join_game(selected_server_ip)
+	# Get the port from discovered server info
+	var server_port = 7000
+	if selected_server_ip in NetworkController.available_servers:
+		var server_info = NetworkController.available_servers[selected_server_ip]
+		server_port = server_info.get("port", 7000)
+		print("Found port from server info: ", server_port)
+	
+	status_label.text = "Connecting to " + selected_server_ip + ":" + str(server_port) + "..."
+	
+	var error = await NetworkController.join_game(selected_server_ip, server_port)
 	print("→ join_game() returned error code: ", error, " (OK=0)")
 	
 	if error != OK:
@@ -429,15 +447,13 @@ func _on_join_pressed() -> void:
 		is_connecting = false
 		print("❌ ERROR: Failed to join with code: ", error)
 	else:
-		print("✓ join_game() succeeded, waiting for connection...")
-		# Wait for connection to establish
-		await get_tree().create_timer(1.0).timeout
-		# Check if we're no longer in the lobby (we've joined the game)
-		if get_tree().current_scene.name != "Lobby":
-			print("✓ Successfully joined game scene")
-		else:
-			server_status_indicator.color = Color.RED
-			status_label.text = "Connection timeout"
+		print("✓ join_game() succeeded!")
+		server_status_indicator.color = Color.GREEN
+		status_label.text = "✓ Connected! Transitioning to study scene..."
+		
+		# NetworkController.join_game() handles the scene transition
+		print("✓ Successfully joined server, NetworkController will change scene")
+		
 		is_connecting = false
 
 func _on_back_pressed() -> void:
@@ -452,9 +468,19 @@ func _exit_tree() -> void:
 
 func _on_start_pressed() -> void:
 	"""Start the game (server only)"""
+	print("\n" + "=".repeat(50))
+	print("START BUTTON PRESSED")
+	print("NetworkController.server_active:", NetworkController.server_active)
+	print("multiplayer.is_server():", multiplayer.is_server())
+	print("multiplayer.get_unique_id():", multiplayer.get_unique_id())
+	print("multiplayer.get_peers():", multiplayer.get_peers())
+	print("=".repeat(50))
+	
 	if not NetworkController.server_active:
 		print("ERROR: Only server can start the game!")
 		return
 	
 	print("Server: Starting game...")
+	print("Calling NetworkController.change_scene_to_study.rpc()")
 	NetworkController.change_scene_to_study.rpc()
+	print("RPC call completed")

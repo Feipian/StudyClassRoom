@@ -25,6 +25,7 @@ var player_info = {"name": "Name"}
 
 var players_loaded = 0
 var server_active = false # Tracks whether the server is active
+var server_port = 7000 # Tracks the server port being used
 var server_initialized = false # Tracks if server initialization is complete
 # When true, the server will instruct newly connected clients to generate their
 # own local character on scene load. When false, the server will remain
@@ -90,7 +91,6 @@ func stop_server_discovery() -> void:
 	"""Stop listening for server broadcasts"""
 	discovering_servers = false
 	if discovery_socket:
-		discovery_socket.close()
 		discovery_socket = null
 	
 	# Stop the discovery timer
@@ -116,19 +116,20 @@ func _on_discovery_timer_timeout() -> void:
 			var packet_string = packet_data.get_string_from_utf8()
 			print("✓ Received discovery packet from ", sender_ip, " - ", packet_string)
 			
-			# Parse server info: "SERVER_INFO:name:player_count"
+			# Parse server info: "SERVER_INFO:name:player_count:port"
 			if packet_string.begins_with("SERVER_INFO:"):
 				print("  → Valid server info format")
 				var parts = packet_string.split(":")
-				if parts.size() >= 3:
+				if parts.size() >= 4:
 					var server_name = parts[1]
 					var player_count = int(parts[2]) if parts[2].is_valid_int() else 0
+					var server_port = int(parts[3]) if parts[3].is_valid_int() else 7000
 					
 					var server_info = {
 						"ip": sender_ip,
 						"name": server_name,
 						"player_count": player_count,
-						"port": PORT,
+						"port": server_port,
 						"last_seen": Time.get_ticks_msec()  # Track when server was last discovered
 					}
 					
@@ -149,7 +150,7 @@ func broadcast_server_info() -> void:
 		return
 	
 	# Broadcast using UDP to the discovery port
-	var server_info_str = "SERVER_INFO:%s:%d" % [player_info.get("name", "Server"), len(players)]
+	var server_info_str = "SERVER_INFO:%s:%d:%d" % [player_info.get("name", "Server"), len(players), server_port]
 	print("Server broadcasting: ", server_info_str)
 	
 	# Create UDP socket to broadcast
@@ -167,10 +168,11 @@ func broadcast_server_info() -> void:
 
 # ========== GAME FUNCTIONS ==========
 
-func create_game():
-	print("Creating game server on port: ", PORT)
+func create_game(port := 7000):
+	print("Creating game server on port: ", port)
+	server_port = port
 	peer = ENetMultiplayerPeer.new()
-	var error = peer.create_server(PORT)
+	var error = peer.create_server(port)
 	if error:
 		print("ERROR: Failed to create server: ", error)
 		return error
@@ -220,16 +222,16 @@ func _start_broadcasting_server() -> void:
 	broadcast_timer.start()
 	print("Server started broadcasting presence")
 	
-func join_game(ip := "127.0.0.1") -> int:
+func join_game(ip := "127.0.0.1", port := 7000) -> int:
 	print("\n" + "=".repeat(60))
-	print("CLIENT: join_game() called with IP: ", ip)
+	print("CLIENT: join_game() called with IP: ", ip, " Port: ", port)
 	print("=".repeat(60))
 	
 	# Create client peer
 	peer = ENetMultiplayerPeer.new()
 	print("Created new ENetMultiplayerPeer")
 	
-	var error = peer.create_client(ip, PORT)
+	var error = peer.create_client(ip, port)
 	print("peer.create_client() returned error: ", error, " (OK=0)")
 
 	if error != OK:
@@ -260,22 +262,29 @@ func join_game(ip := "127.0.0.1") -> int:
 	print("  - peer.get_connection_status(): ", peer.get_connection_status())
 	print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
 	
-	print("CLIENT: loading Lobby scene")
-	get_tree().change_scene_to_file("res://Lobby.tscn")
+	print("CLIENT: loading StudyScene directly")
+	get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
 	
 	print("=".repeat(60))
 	return OK
 
 
-@rpc("any_peer", "call_local")
+@rpc("any_peer", "call_local", "reliable")
 func change_scene_to_study():
-	print("Changing to study scene on peer:", multiplayer.get_unique_id())
+	print("\n" + "=".repeat(50))
+	print("CHANGE_SCENE_TO_STUDY RPC CALLED")
+	print("Peer ID:", multiplayer.get_unique_id())
+	print("Is server:", multiplayer.is_server())
+	print("Current scene:", get_tree().current_scene.scene_file_path if get_tree().current_scene else "None")
+	print("=".repeat(50))
 	
 	# Stop server broadcasting when game starts
 	if multiplayer.is_server():
 		_stop_broadcasting_server()
 	
-	get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
+	print("Attempting to change scene to StudyScene...")
+	var result = get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
+	print("Scene change result:", result)
 
 func _stop_broadcasting_server() -> void:
 	"""Stop broadcasting server presence"""
