@@ -4,6 +4,9 @@ extends Node2D
 func _ready() -> void:
 	print("StudyScene loaded on peer id:", multiplayer.get_unique_id())
 	
+	# Initialize ChatManager for this scene
+	setup_chat_manager()
+	
 	# Check if players have been spawned
 	var children = get_children()
 	print("StudyScene children count: ", children.size())
@@ -27,6 +30,19 @@ func _ready() -> void:
 	
 	# Tell the server that this peer has loaded the scene
 	NetworkController.player_loaded.rpc_id(1)
+
+func setup_chat_manager():
+	"""Initialize ChatManager as an autoload for this scene"""
+	# Check if ChatManager already exists
+	if has_node("/root/ChatManager"):
+		print("✓ ChatManager already exists")
+		return
+	
+	# Create new ChatManager instance
+	var chat_manager = ChatManager.new()
+	chat_manager.name = "ChatManager"
+	add_child(chat_manager)
+	print("✓ ChatManager created and added to StudyScene")
 
 func setup_multiplayer_handlers():
 	"""Setup handlers for peer connections/disconnections in this scene"""
