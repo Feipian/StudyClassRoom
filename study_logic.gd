@@ -44,7 +44,32 @@ func _ready() -> void:
 
 func start_study():
 	if studying:
+		print("Already studying! Cannot start another session.")
 		return
+	
+	print("Starting study session...")
+	
+	# Get study duration from spinner (convert minutes to seconds)
+	if studyTimeSpinBox:
+		study_duration = studyTimeSpinBox.value * 60
+		time_left = study_duration
+		studyTimeSpinBox.editable = false  # Lock during study session
+	else:
+		time_left = study_duration  # Use default 25 minutes
+	
+	studying = true
+	update_label()
+	
+	# Play study start sound if available
+	var sound_manager = get_node_or_null("/root/SoundManager")
+	if sound_manager and sound_manager.has_method("play_study_start"):
+		sound_manager.play_study_start()
+	
+	print("Study session started for ", int(study_duration / 60), " minutes")
+	
+	# Optional: Show study start message
+	if reward_label:
+		reward_label.text = "📚 Study session started! Focus time: " + str(int(study_duration / 60)) + "min"
 
 # Called only on the server.
 func start_game():
@@ -74,12 +99,56 @@ func update_label():
 	timer_label.text = "%02d:%02d" % [minutes, seconds]
 
 func grant_reward() -> void:
-	var session_minutes :int = int(study_duration / 60)
-	var points_earned :int = maxi(1, session_minutes / 5)
+	var session_minutes: int = int(study_duration / 60)
+	var points_earned: int = maxi(1, session_minutes / 5)
 	total_sessions += 1
 	total_points += points_earned
 	save_settings()
 	update_reward_label()
+	
+	# Notify study area manager that session ended
+	var study_area_manager = get_node_or_null("../StudyAreaManager")
+	if study_area_manager and study_area_manager.has_method("on_study_session_ended"):
+		study_area_manager.on_study_session_ended()
+	
+	# Show completion message
+	print("🎉 Study session completed! Earned ", points_earned, " points")
+	
+	# Play completion sound if available
+	var sound_manager = get_node_or_null("/root/SoundManager")
+	if sound_manager and sound_manager.has_method("play_study_complete"):
+		sound_manager.play_study_complete()
+
+func stop_study() -> void:
+	"""Manually stop the current study session"""
+	if not studying:
+		return
+	
+	print("⏹️ Study session stopped manually")
+	studying = false
+	timer_label.text = "Stopped"
+	
+	if studyTimeSpinBox:
+		studyTimeSpinBox.editable = true
+	
+	# Notify study area manager
+	var study_area_manager = get_node_or_null("../StudyAreaManager")
+	if study_area_manager and study_area_manager.has_method("on_study_session_ended"):
+		study_area_manager.on_study_session_ended()
+
+func is_studying() -> bool:
+	"""Check if currently in a study session"""
+	return studying
+
+func get_study_progress() -> float:
+	"""Get current study progress as a percentage (0.0 to 1.0)"""
+	if study_duration <= 0:
+		return 0.0
+	return 1.0 - (time_left / study_duration)
+
+func get_time_remaining() -> float:
+	"""Get remaining time in seconds"""
+	return time_left
 
 func update_reward_label() -> void:
 	if reward_label:

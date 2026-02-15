@@ -354,40 +354,40 @@ func load_game(game_scene_path: String, generate_local: bool = false) -> void:
 		# Only clients need to notify server; server already knows
 		player_loaded.rpc_id(1)
 
-func generate_character():
-	"""Debug automatic spawning and check connected peers"""
-	print("NetworkController.generate_character() called for peer: ", multiplayer.get_unique_id())
-	print("Connected peers in players dict: ", players.keys())
-	print("Multiplayer peer count: ", multiplayer.get_peers().size())
-	print("Multiplayer unique ID: ", multiplayer.get_unique_id())
+# func generate_character():
+# 	"""Debug automatic spawning and check connected peers"""
+# 	print("NetworkController.generate_character() called for peer: ", multiplayer.get_unique_id())
+# 	print("Connected peers in players dict: ", players.keys())
+# 	print("Multiplayer peer count: ", multiplayer.get_peers().size())
+# 	print("Multiplayer unique ID: ", multiplayer.get_unique_id())
 	
-	# Check if MultiplayerSpawner is working
-	var spawner = get_node_or_null("/root/StudyScene/Players/MultiplayerSpawner")
-	if spawner:
-		print("MultiplayerSpawner found. Auto-spawn enabled: ", spawner.auto_spawn)
-		print("Spawnable scenes: ", spawner.get_spawnable_scenes())
-		print("Spawn path: ", spawner.spawn_path)
-	else:
-		print("ERROR: MultiplayerSpawner not found!")
+# 	# Check if MultiplayerSpawner is working
+# 	var spawner = get_node_or_null("/root/StudyScene/Players/MultiplayerSpawner")
+# 	if spawner:
+# 		print("MultiplayerSpawner found. Auto-spawn enabled: ", spawner.auto_spawn)
+# 		print("Spawnable scenes: ", spawner.get_spawnable_scenes())
+# 		print("Spawn path: ", spawner.spawn_path)
+# 	else:
+# 		print("ERROR: MultiplayerSpawner not found!")
 
-func generate_character_for_peer(peer_id: int):
-	"""Debug and manually spawn if auto-spawn fails"""
-	print("generate_character_for_peer called for peer: ", peer_id)
-	print("Is server: ", multiplayer.is_server())
-	print("Current peer ID: ", multiplayer.get_unique_id())
+# func generate_character_for_peer(peer_id: int):
+# 	"""Debug and manually spawn if auto-spawn fails"""
+# 	print("generate_character_for_peer called for peer: ", peer_id)
+# 	print("Is server: ", multiplayer.is_server())
+# 	print("Current peer ID: ", multiplayer.get_unique_id())
 	
-	# Check if auto-spawn is working, if not, manually spawn
-	var players_node = get_node_or_null("/root/StudyScene/Players")
-	if players_node:
-		print("Players node children count: ", players_node.get_child_count())
-		for child in players_node.get_children():
-			print("  - Child: ", child.name, " (type: ", child.get_class(), ")")
+# 	# Check if auto-spawn is working, if not, manually spawn
+# 	var players_node = get_node_or_null("/root/StudyScene/Players")
+# 	if players_node:
+# 		print("Players node children count: ", players_node.get_child_count())
+# 		for child in players_node.get_children():
+# 			print("  - Child: ", child.name, " (type: ", child.get_class(), ")")
 		
-		# If no player character found, manually spawn
-		var existing_player = players_node.get_node_or_null(str(peer_id))
-		if not existing_player and multiplayer.is_server():
-			print("No character found for peer ", peer_id, ", manually spawning...")
-			manual_spawn_character(peer_id)
+# 		# If no player character found, manually spawn
+# 		var existing_player = players_node.get_node_or_null(str(peer_id))
+# 		if not existing_player and multiplayer.is_server():
+# 			print("No character found for peer ", peer_id, ", manually spawning...")
+# 			manual_spawn_character(peer_id)
 
 func manual_spawn_character(peer_id: int):
 	"""Manual character spawning as fallback"""

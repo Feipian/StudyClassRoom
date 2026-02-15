@@ -3,4 +3,5 @@
 - [X] When time count down, player cant change the time
 - [ ] When finish get the reward point
 - [X] add the music when click button
-- [ ] let player access the scene
+- [X] let player access the scene
+- [X] Click some where can study
