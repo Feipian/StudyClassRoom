@@ -164,6 +164,10 @@ func spawn_character_for_peer(peer_id: int, players_node: Node2D):
 	players_node.add_child(player)
 	print("✓ Player ", peer_id, " spawned and added to scene")
 	
+	# Verify authority was set
+	print("  Authority check - is_multiplayer_authority: ", player.is_multiplayer_authority())
+	print("  Authority check - get_multiplayer_authority: ", player.get_multiplayer_authority())
+	
 	# Small delay to ensure replication happens
 	await get_tree().process_frame
 
