@@ -9,7 +9,13 @@ extends CanvasLayer
 var chat_manager: Node
 
 func _ready() -> void:
-	print("ChatUI ready")
+	print("=== ChatUI _ready() ===")
+	
+	# Verify UI elements exist
+	print("chat_input: ", chat_input)
+	print("send_button: ", send_button)
+	print("chat_messages: ", chat_messages)
+	print("chat_log: ", chat_log)
 	
 	# Find or create ChatManager
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
@@ -19,6 +25,8 @@ func _ready() -> void:
 		chat_manager.set_script(load("res://ChatManager.gd"))
 		chat_manager.name = "ChatManager"
 		get_tree().root.add_child(chat_manager)
+	else:
+		print("✓ Found existing ChatManager")
 	
 	# Connect chat signals
 	if not chat_manager.message_received.is_connected(_on_message_received):
@@ -36,8 +44,13 @@ func _ready() -> void:
 	
 	# Display chat history
 	if chat_manager:
-		for msg in chat_manager.get_history():
-			_display_message(msg["name"], msg["text"])
+		print("Loading chat history...")
+		var history = chat_manager.get_history()
+		print("History size: ", history.size())
+		for msg in history:
+			_display_message(msg["id"], msg["name"], msg["text"])
+	
+	print("=== ChatUI ready complete ===")
 
 func _on_send_pressed() -> void:
 	"""Send button clicked"""
@@ -51,40 +64,67 @@ func _on_input_submitted(new_text: String) -> void:
 func _send_message() -> void:
 	"""Send the message and clear input"""
 	if not chat_input:
+		print("ERROR: chat_input is null!")
 		return
 	
 	var message = chat_input.text.strip_edges()
 	if message == "":
+		print("Chat: Empty message, not sending")
 		return
+	
+	print("Sending message: '%s'" % message)
 	
 	# Send via ChatManager
 	if chat_manager:
 		chat_manager.send_message(message)
+		print("✓ Message sent via ChatManager")
+	else:
+		print("ERROR: chat_manager is null!")
 	
 	# Clear input
 	chat_input.clear()
 	chat_input.grab_focus()
+	print("✓ Input cleared, focus grabbed")
 
 func _on_message_received(sender_id: int, sender_name: String, message: String) -> void:
 	"""Message received - display it"""
-	_display_message(sender_name, message)
+	_display_message(sender_id, sender_name, message)
 
-func _display_message(sender_name: String, message: String) -> void:
+func _display_message(sender_id: int, sender_name: String, message: String) -> void:
 	"""Display a message in the chat log"""
 	if not chat_messages:
+		print("ERROR: chat_messages is null!")
 		return
+	
+	if not chat_log:
+		print("ERROR: chat_log is null!")
+		return
+	
+	print("Displaying message: [%d] %s: %s" % [sender_id, sender_name, message])
 	
 	# Create label for message
 	var label = Label.new()
-	label.text = "%s: %s" % [sender_name, message]
+	label.text = "#%d - %s: %s" % [sender_id, sender_name, message]
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.custom_minimum_size = Vector2(chat_log.size.x - 20, 0)
+	label.custom_minimum_size = Vector2(280, 0)  # Slightly wider for better wrapping
 	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_font_size_override("font_size", 12)
+	
+	# Add padding for better readability
+	var margin_container = MarginContainer.new()
+	margin_container.add_child(label)
+	margin_container.add_theme_constant_override("margin_left", 4)
+	margin_container.add_theme_constant_override("margin_right", 4)
+	margin_container.add_theme_constant_override("margin_top", 2)
+	margin_container.add_theme_constant_override("margin_bottom", 2)
 	
 	# Add to chat display
-	chat_messages.add_child(label)
+	chat_messages.add_child(margin_container)
+	print("✓ Added message label, total messages: ", chat_messages.get_child_count())
 	
 	# Auto-scroll to newest message
-	if chat_log:
-		await get_tree().process_frame
-		chat_log.scroll_vertical = int(chat_log.get_v_scroll_bar().max_value)
+	await get_tree().process_frame
+	var scroll_bar = chat_log.get_v_scroll_bar()
+	if scroll_bar:
+		chat_log.scroll_vertical = int(scroll_bar.max_value)
+		print("✓ Scrolled to bottom")

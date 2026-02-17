@@ -19,13 +19,7 @@ func send_message(message: String) -> void:
 	
 	print("Chat: [%s] %s" % [sender_name, message])
 	
-	# Broadcast to all peers (including self)
-	broadcast_message.rpc(sender_id, sender_name, message)
-
-@rpc("any_peer", "reliable")
-func broadcast_message(sender_id: int, sender_name: String, message: String) -> void:
-	"""RPC: Broadcast message to all peers"""
-	# Add to history
+	# Add to local history immediately
 	var msg_data = {
 		"id": sender_id,
 		"name": sender_name,
@@ -33,13 +27,39 @@ func broadcast_message(sender_id: int, sender_name: String, message: String) -> 
 		"time": Time.get_ticks_msec()
 	}
 	chat_history.append(msg_data)
-	
-	# Keep history size manageable
 	if chat_history.size() > MAX_MESSAGES:
 		chat_history.pop_front()
 	
-	# Emit signal for UI to display
+	# Emit signal for local UI immediately
 	message_received.emit(sender_id, sender_name, message)
+	print("✓ Message displayed locally")
+	
+	# Broadcast to all peers (including self)
+	broadcast_message.rpc(sender_id, sender_name, message)
+	print("✓ Broadcast to all peers")
+
+@rpc("any_peer", "reliable")
+func broadcast_message(sender_id: int, sender_name: String, message: String) -> void:
+	"""RPC: Broadcast message to all peers (remote clients only, sender already displayed locally)"""
+	# Skip if we're the sender (already displayed in send_message())
+	if multiplayer.is_server() or sender_id != multiplayer.get_unique_id():
+		# Add to history
+		var msg_data = {
+			"id": sender_id,
+			"name": sender_name,
+			"text": message,
+			"time": Time.get_ticks_msec()
+		}
+		chat_history.append(msg_data)
+		
+		# Keep history size manageable
+		if chat_history.size() > MAX_MESSAGES:
+			chat_history.pop_front()
+		
+		# Only emit for remote clients
+		if sender_id != multiplayer.get_unique_id():
+			message_received.emit(sender_id, sender_name, message)
+			print("✓ Remote message received and displayed")
 
 ## Get player name by peer ID
 func _get_player_name(peer_id: int) -> String:

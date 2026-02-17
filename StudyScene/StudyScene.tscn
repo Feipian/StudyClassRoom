@@ -69,15 +69,18 @@ custom_minimum_size = Vector2(300, 250)
 layout_mode = 2
 
 [node name="ChatLabel" type="Label" parent="CanvasLayer/ChatPanel/ChatContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Chat"
 
 [node name="ChatLog" type="ScrollContainer" parent="CanvasLayer/ChatPanel/ChatContainer"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
 size_flags_vertical = 3
 
 [node name="ChatMessages" type="VBoxContainer" parent="CanvasLayer/ChatPanel/ChatContainer/ChatLog"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
