@@ -5,8 +5,11 @@ extends CanvasLayer
 @onready var send_button: Button = %SendButton
 @onready var chat_messages: VBoxContainer = %ChatMessages
 @onready var chat_log: ScrollContainer = %ChatLog
+@onready var chat_panel: PanelContainer = %ChatPanel
+@onready var chat_toggle_button: Button = %ChatToggleButton
 
 var chat_manager: Node
+var chat_visible: bool = true
 
 func _ready() -> void:
 	print("=== ChatUI _ready() ===")
@@ -16,6 +19,13 @@ func _ready() -> void:
 	print("send_button: ", send_button)
 	print("chat_messages: ", chat_messages)
 	print("chat_log: ", chat_log)
+	print("chat_panel: ", chat_panel)
+	print("chat_toggle_button: ", chat_toggle_button)
+	
+	# Connect toggle button
+	if chat_toggle_button and not chat_toggle_button.pressed.is_connected(_on_chat_toggle_pressed):
+		chat_toggle_button.pressed.connect(_on_chat_toggle_pressed)
+		print("✓ Connected chat toggle button")
 	
 	# Find or create ChatManager
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
@@ -51,6 +61,20 @@ func _ready() -> void:
 			_display_message(msg["id"], msg["name"], msg["text"])
 	
 	print("=== ChatUI ready complete ===")
+
+func _on_chat_toggle_pressed() -> void:
+	"""Toggle chat visibility"""
+	chat_visible = not chat_visible
+	if chat_panel:
+		chat_panel.visible = chat_visible
+		if chat_visible:
+			print("✓ Chat shown")
+			chat_toggle_button.text = "💬"
+		else:
+			print("✓ Chat hidden")
+			chat_toggle_button.text = "💬"
+	else:
+		print("ERROR: chat_panel is null!")
 
 func _on_send_pressed() -> void:
 	"""Send button clicked"""

@@ -57,15 +57,34 @@ offset_bottom = 35.0
 theme_override_font_sizes/font_size = 10
 text = "Stars: 0"
 
+[node name="ChatToggleButton" type="Button" parent="CanvasLayer"]
+unique_name_in_owner = true
+z_index = 100
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -70.0
+offset_top = -335.0
+offset_right = -30.0
+offset_bottom = -295.0
+tooltip_text = "Toggle chat visibility"
+theme_override_font_sizes/font_size = 20
+text = "💬"
+
 [node name="ChatPanel" type="PanelContainer" parent="CanvasLayer"]
-custom_minimum_size = Vector2(300, 250)
+unique_name_in_owner = true
+custom_minimum_size = Vector2(350, 280)
 anchors_preset = -1
-anchor_top = 0.65
+anchor_top = 1.0
 anchor_right = 0.35
 anchor_bottom = 1.0
+offset_top = -280.0
+mouse_filter = 1
 
 [node name="ChatContainer" type="VBoxContainer" parent="CanvasLayer/ChatPanel"]
-custom_minimum_size = Vector2(300, 250)
+custom_minimum_size = Vector2(350, 280)
 layout_mode = 2
 
 [node name="ChatLabel" type="Label" parent="CanvasLayer/ChatPanel/ChatContainer"]
