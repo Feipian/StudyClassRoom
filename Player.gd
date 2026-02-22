@@ -2,12 +2,17 @@ extends CharacterBody2D
 
 @export var speed = 150.0
 var target_position = Vector2.ZERO
+var last_position = Vector2.ZERO
 
 # Player data - will be synced across network
 @export var peer_id: int = 0
 var player_name: String = "Player"
 
 @export var is_studying: bool = false
+
+# Movement penalty tracking
+var has_moved_while_studying: bool = false
+const MOVEMENT_THRESHOLD = 5.0  # Pixels of movement before penalty
 
 func _enter_tree() -> void:
 	# Authority should be set BEFORE _ready by spawn_character_for_peer
@@ -22,6 +27,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	target_position = position
+	last_position = position  # Track initial position
 	var current_peer_id = multiplayer.get_unique_id()
 	print("Player._ready() - Node name: ", name, ", My peer ID: ", current_peer_id)
 	
@@ -55,7 +61,24 @@ func _physics_process(_delta):
 		return
 
 	if is_studying:
-		velocity = Vector2.ZERO
+		# Allow normal movement, but track it for penalties
+		var distance = position.distance_to(target_position)
+		if distance > 5:  # Only move if we aren't already there
+			velocity = position.direction_to(target_position) * speed
+			# Flip sprite based on target direction
+			$Sprite2D.flip_h = position.direction_to(target_position).x < 0
+		else:
+			velocity = Vector2.ZERO
+		
+		# Check if player moved while studying - continuous tracking
+		var movement = position.distance_to(last_position)
+		if movement > MOVEMENT_THRESHOLD:
+			# Player moved while studying - apply penalty
+			print("⚠️ Player moved while studying! Movement: ", movement, " pixels. Penalty applied.")
+			# Notify server about the movement penalty (send every time threshold is exceeded)
+			notify_movement_penalty_rpc.rpc_id(1, peer_id)
+			last_position = position  # Reset tracking point after penalty
+		
 		move_and_slide()
 		return
 
@@ -77,6 +100,40 @@ func _physics_process(_delta):
 ## Get player display name
 func get_player_name() -> String:
 	return player_name
+
+## RPC: Notify server about movement penalty
+@rpc("any_peer", "reliable", "call_local")
+func notify_movement_penalty_rpc(calling_peer_id: int) -> void:
+	"""Called when a player moves while studying"""
+	# Only process on server
+	if not multiplayer.is_server():
+		print("Client received RPC, ignoring (not server)")
+		return
+	
+	print("📡 notify_movement_penalty RPC received for player ", calling_peer_id)
+	
+	# Try multiple paths to find StudyLogic
+	var study_logic = get_tree().root.get_node_or_null("StudyScene/StudyLogic")
+	if not study_logic:
+		study_logic = get_tree().current_scene.get_node_or_null("StudyLogic")
+	if not study_logic:
+		study_logic = get_parent().get_parent().get_node_or_null("StudyLogic")
+	
+	if study_logic:
+		print("✓ Found StudyLogic, applying penalty for player ", calling_peer_id)
+		if study_logic.has_method("apply_movement_penalty"):
+			study_logic.apply_movement_penalty(calling_peer_id)
+		else:
+			print("ERROR: StudyLogic doesn't have apply_movement_penalty method!")
+	else:
+		print("ERROR: Could not find StudyLogic node!")
+
+## Reset movement flag when study session ends
+func reset_movement_flag() -> void:
+	"""Called when study session ends"""
+	has_moved_while_studying = false
+	last_position = position
+	print("✓ Movement penalty flag reset for player ", peer_id)
 
 ## Get player peer ID
 func get_peer_id() -> int:

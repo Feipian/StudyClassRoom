@@ -1,0 +1,69 @@
+[gd_scene load_steps=3 format=3 uid="uid://cjbhojuk7fd3i"]
+
+[ext_resource type="Script" uid="uid://467dp368kkoi" path="res://AnnotationPopup.gd" id="1_anot"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_popup"]
+bg_color = Color(0.1, 0.1, 0.1, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+
+[node name="AnnotationPopup" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_anot")
+
+[node name="AnnotationButton" type="Button" parent="."]
+z_index = 99
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 1
+offset_left = 10.0
+offset_top = 60.0
+offset_right = 60.0
+offset_bottom = 110.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 20
+text = "📝"
+
+[node name="PopupDialog" type="Popup" parent="."]
+size = Vector2i(500, 400)
+
+[node name="PanelContainer" type="PanelContainer" parent="PopupDialog"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_popup")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PopupDialog/PanelContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="PopupDialog/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Study Notes & Annotations"
+
+[node name="TextEdit" type="TextEdit" parent="PopupDialog/PanelContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+placeholder_text = "Write your study notes, annotations, or observations here..."
+
+[node name="HBoxContainer" type="HBoxContainer" parent="PopupDialog/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SaveButton" type="Button" parent="PopupDialog/PanelContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "💾 Save"
+
+[node name="CancelButton" type="Button" parent="PopupDialog/PanelContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "✕ Close"
