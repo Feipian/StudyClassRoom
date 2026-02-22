@@ -3,7 +3,6 @@ extends Node
 @export var player_scene: PackedScene = preload("res://Player.tscn")
 @export var study_duration := 25 * 60  # 25 minutes
 
-
 var time_left := 0.0
 var studying := false
 var total_sessions := 0
@@ -12,6 +11,7 @@ var total_points := 0  # Global total (sum of all players)
 # Per-player tracking
 var player_points = {}  # Dictionary to track individual player points {peer_id: points}
 var player_sessions = {}  # Dictionary to track individual player sessions {peer_id: count}
+var player_names = {}  # Dictionary to map peer_id to username {peer_id: username}
 
 # Movement penalty tracking
 var movement_penalties = {}  # Dictionary to track penalties per player
@@ -80,8 +80,13 @@ func start_study():
 				# Only set on actual Player nodes (not MultiplayerSpawner)
 				if player.is_in_group("players") or player.script and "is_studying" in player:
 					var peer_id = player.peer_id
-					print("Setting is_studying = true for player: ", player.name, " (peer_id: ", peer_id, ")")
+					var player_username = player.get_player_name() if player.has_method("get_player_name") else "Player%d" % peer_id
+					
+					print("Setting is_studying = true for player: ", player.name, " (peer_id: ", peer_id, ", username: ", player_username, ")")
 					player.is_studying = true  # This will be synced via MultiplayerSynchronizer
+					
+					# Map peer_id to username for later
+					player_names[peer_id] = player_username
 					
 					# Initialize movement tracking for this player
 					if not movement_penalties.has(peer_id):
@@ -133,11 +138,15 @@ func grant_reward() -> void:
 	# More generous reward: 2 points per 5 minutes (was 1 point per 5 minutes)
 	var base_points: int = maxi(5, (session_minutes / 5) * 2)
 	
+	# Get UserSystem reference
+	var user_system = get_node_or_null("/root/UserSystem")
+	
 	# Award points to each player individually based on their movement penalties
 	for player_id in movement_penalties:
 		var penalty_count = movement_penalties[player_id]
 		var penalty_amount = penalty_count * MOVEMENT_PENALTY
 		var points_earned: int = maxi(0, base_points - penalty_amount)
+		var had_perfect_focus = (penalty_count == 0)
 		
 		# Initialize player stats if first time
 		if not player_points.has(player_id):
@@ -148,7 +157,18 @@ func grant_reward() -> void:
 		player_points[player_id] += points_earned
 		player_sessions[player_id] += 1
 		
-		print("🎯 Player ", player_id, " earned ", points_earned, " points (base: ", base_points, ", penalty: ", penalty_amount, ")")
+		# Save to UserSystem if available
+		var username = player_names.get(player_id, "Player%d" % player_id)
+		if user_system:
+			# Register/get user
+			user_system.register_user(username, player_id)
+			# Add points
+			user_system.add_user_points(username, points_earned)
+			# Increment sessions
+			user_system.increment_user_sessions(username, had_perfect_focus)
+			print("💾 Saved to UserSystem - ", username, ": +", points_earned, " points")
+		
+		print("🎯 Player ", player_id, " (", username, ") earned ", points_earned, " points (base: ", base_points, ", penalty: ", penalty_amount, ")")
 		print("   Total points: ", player_points[player_id], " | Sessions: ", player_sessions[player_id])
 	
 	# Update global totals for statistics

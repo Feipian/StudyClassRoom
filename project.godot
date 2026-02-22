@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Learning_ClassRoom"
-run/main_scene="uid://cyi31sgwo4opo"
+run/main_scene="res://LoginScreen.tscn"
 config/features=PackedStringArray("4.4", "C#", "Mobile")
 config/icon="res://icon.svg"
 
