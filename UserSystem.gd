@@ -59,13 +59,26 @@ func login_user(username: String, password: String) -> bool:
 	"""Authenticate user and login"""
 	username = username.to_lower().strip_edges()
 	
+	# Reload user data to ensure we have latest from file
+	load_all_users()
+	
 	if not users.has(username):
 		print("ERROR: User '", username, "' not found!")
+		print("DEBUG: Available users: ", users.keys())
 		return false
 	
 	# Verify password
 	var user = users[username]
 	var password_hash = user.get("password_hash", "")
+	
+	# Ensure password_hash is a string
+	if password_hash == null:
+		password_hash = ""
+	password_hash = str(password_hash)
+	
+	if password_hash.is_empty():
+		print("ERROR: No password hash found for user '", username, "'!")
+		return false
 	
 	if not _verify_password(password, password_hash):
 		print("ERROR: Invalid password for user '", username, "'!")
@@ -139,6 +152,9 @@ func _hash_password(password: String) -> String:
 
 func _verify_password(password: String, hash: String) -> bool:
 	"""Verify password against hash"""
+	if hash == null or hash.is_empty():
+		print("ERROR: Password hash is empty!")
+		return false
 	return _hash_password(password) == hash## Update user points
 func add_user_points(username: String, points: int) -> void:
 	"""Add points to a user"""
@@ -216,59 +232,78 @@ func save_user(username: String) -> void:
 	cfg.load(USER_DATA_PATH)
 	
 	var user = users[username]
-	var user_key = "user_%s" % username
 	
-	cfg.set_value(USER_SECTION, user_key + "_points", user["points"])
-	cfg.set_value(USER_SECTION, user_key + "_sessions", user["sessions"])
-	cfg.set_value(USER_SECTION, user_key + "_last_played", user["last_played"])
-	cfg.set_value(USER_SECTION, user_key + "_joined_date", user["joined_date"])
-	cfg.set_value(USER_SECTION, user_key + "_perfect_focus", user.get("perfect_focus_sessions", 0))
+	# Store all user data in USER_SECTION with username as key for easy lookup
+	var user_data_str = var_to_str(user)
+	cfg.set_value(USER_SECTION, username, user_data_str)
 	
-	# Save password hash securely
+	# Also save password hash to separate section for security/clarity
 	if user.get("password_hash", ""):
-		cfg.set_value(PASSWORD_SECTION, user_key + "_hash", user["password_hash"])
+		cfg.set_value(PASSWORD_SECTION, username, user["password_hash"])
 	
 	cfg.save(USER_DATA_PATH)
+	print("✓ Saved user data for: ", username)
 
 ## Load all users from file
 func load_all_users() -> void:
 	"""Load all user data from config file"""
+	users.clear()  # Clear existing data
+	
 	var cfg = ConfigFile.new()
 	var err = cfg.load(USER_DATA_PATH)
 	
 	if err != OK:
-		print("No user data file found, starting fresh")
+		print("⚠️ No user data file found, starting fresh (Path: ", USER_DATA_PATH, ")")
 		return
+	
+	print("📂 Loading users from: ", USER_DATA_PATH)
 	
 	var keys = cfg.get_section_keys(USER_SECTION)
 	if not keys:
+		print("⚠️ No users found in config file")
 		return
 	
-	# Extract unique usernames
-	var usernames = {}
-	for key in keys:
-		if key.begins_with("user_"):
-			var parts = key.split("_")
-			if parts.size() >= 2:
-				var username = key.substr(5).replace("_points", "").replace("_sessions", "").replace("_last_played", "").replace("_joined_date", "").replace("_perfect_focus", "")
-				if not username.is_empty():
-					usernames[username] = true
+	print("📂 Found ", keys.size(), " keys in section: ", USER_SECTION)
 	
-	# Load each user
-	for username in usernames:
-		var user_key = "user_%s" % username
-		var user_data = {
-			"username": username,
-			"points": int(cfg.get_value(USER_SECTION, user_key + "_points", 0)),
-			"sessions": int(cfg.get_value(USER_SECTION, user_key + "_sessions", 0)),
-			"last_played": int(cfg.get_value(USER_SECTION, user_key + "_last_played", 0)),
-			"joined_date": int(cfg.get_value(USER_SECTION, user_key + "_joined_date", 0)),
-			"perfect_focus_sessions": int(cfg.get_value(USER_SECTION, user_key + "_perfect_focus", 0)),
-			"password_hash": cfg.get_value(PASSWORD_SECTION, user_key + "_hash", "")
-		}
-		users[username] = user_data
+	# Load each user directly
+	for username in keys:
+		var user_data_str = cfg.get_value(USER_SECTION, username, "")
+		
+		# Convert to string if needed (sometimes stored as different type)
+		if user_data_str != null:
+			user_data_str = str(user_data_str)
+		else:
+			user_data_str = ""
+		
+		# Try to load serialized user data first
+		if user_data_str is String and not user_data_str.is_empty():
+			var user_data = str_to_var(user_data_str)
+			if user_data is Dictionary:
+				# Also load password hash if available
+				var password_hash = cfg.get_value(PASSWORD_SECTION, username, "")
+				if password_hash:
+					user_data["password_hash"] = str(password_hash)
+				users[username] = user_data
+				print("✓ Loaded user: ", username)
+				continue
+		
+		# Fallback: try to load from PASSWORD_SECTION (for backward compatibility)
+		var password_hash = cfg.get_value(PASSWORD_SECTION, username, "")
+		if password_hash:
+			password_hash = str(password_hash)  # Ensure it's a string
+			var user_data = {
+				"username": username,
+				"points": 0,
+				"sessions": 0,
+				"last_played": Time.get_ticks_msec(),
+				"joined_date": Time.get_ticks_msec(),
+				"perfect_focus_sessions": 0,
+				"password_hash": password_hash
+			}
+			users[username] = user_data
+			print("✓ Loaded user (from PASSWORD_SECTION): ", username)
 	
-	print("✓ Loaded ", users.size(), " users from file")
+	print("✓ Total users loaded: ", users.size())
 
 ## Get all users
 func get_all_users() -> Dictionary:
@@ -288,13 +323,8 @@ func delete_user(username: String) -> bool:
 	# Remove from config file
 	var cfg = ConfigFile.new()
 	cfg.load(USER_DATA_PATH)
-	var user_key = "user_%s" % username
-	cfg.erase_section_key(USER_SECTION, user_key + "_points")
-	cfg.erase_section_key(USER_SECTION, user_key + "_sessions")
-	cfg.erase_section_key(USER_SECTION, user_key + "_last_played")
-	cfg.erase_section_key(USER_SECTION, user_key + "_joined_date")
-	cfg.erase_section_key(USER_SECTION, user_key + "_perfect_focus")
-	cfg.erase_section_key(PASSWORD_SECTION, user_key + "_hash")
+	cfg.erase_section_key(USER_SECTION, username)
+	cfg.erase_section_key(PASSWORD_SECTION, username)
 	cfg.save(USER_DATA_PATH)
 	
 	print("✓ User '", username, "' deleted")

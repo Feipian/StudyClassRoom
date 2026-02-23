@@ -84,7 +84,8 @@ func _on_login_pressed() -> void:
 		current_user = username
 		show_error("")  # Clear error
 		print("✓ Login successful: ", username)
-		_proceed_to_lobby()
+		get_tree().change_scene_to_file("res://main_menu.tscn")
+		
 	else:
 		show_error("Invalid username or password!")
 		password_input.text = ""
