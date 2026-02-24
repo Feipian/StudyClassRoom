@@ -74,6 +74,20 @@ tooltip_text = "Toggle chat visibility"
 theme_override_font_sizes/font_size = 20
 text = "💬"
 
+[node name="ExitStudyButton" type="Button" parent="CanvasLayer"]
+unique_name_in_owner = true
+z_index = 100
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -120.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 50.0
+tooltip_text = "Exit study and return to lobby"
+theme_override_font_sizes/font_size = 16
+text = "Exit Study"
+
 [node name="ChatPanel" type="PanelContainer" parent="CanvasLayer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(350, 280)
@@ -152,4 +166,5 @@ _spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
 spawn_path = NodePath("..")
 
 [connection signal="value_changed" from="CanvasLayer/StudyTimeSpinBox" to="StudyLogic" method="_on_study_time_spin_box_value_changed"]
+[connection signal="pressed" from="CanvasLayer/ExitStudyButton" to="StudyLogic" method="_on_exit_study_pressed"]
 [connection signal="input_event" from="DeskArea" to="DeskArea" method="_on_input_event"]

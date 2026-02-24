@@ -376,3 +376,19 @@ func get_all_player_stats() -> Dictionary:
 			"sessions": player_sessions[player_id]
 		}
 	return stats
+
+func _on_exit_study_pressed() -> void:
+	"""Handle exit study button press - return to main menu"""
+	print("📤 Exiting study session...")
+	
+	# Stop the study session if it's running
+	if studying:
+		print("⏹️ Stopping active study session")
+		stop_study()
+	
+	# Small delay to ensure data is saved
+	await get_tree().create_timer(0.5).timeout
+	
+	# Transition back to Main Menu scene
+	print("🔄 Transitioning to Main Menu...")
+	get_tree().change_scene_to_file("res://main_menu.tscn")

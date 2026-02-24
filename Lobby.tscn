@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://cobfb7h8yuvvb"]
 
 [ext_resource type="Script" uid="uid://c2wwoskjuyv8x" path="res://lobby_ui.gd" id="1_abcde"]
-[ext_resource type="PackedScene" path="res://FriendsPanel.tscn" id="2_friends"]
+[ext_resource type="PackedScene" uid="uid://d0ifjp7q6ir61" path="res://FriendsPanel.tscn" id="2_friends"]
 
 [node name="Lobby" type="Control"]
 layout_mode = 3
@@ -61,6 +61,7 @@ text = "Join"
 custom_minimum_size = Vector2(150, 45)
 layout_mode = 2
 size_flags_horizontal = 3
+tooltip_text = "Return to Main Menu"
 text = "Back"
 
 [node name="FriendsButton" type="Button" parent="VBox/ButtonContainer"]

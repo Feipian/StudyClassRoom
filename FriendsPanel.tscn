@@ -1,22 +1,14 @@
-[gd_scene load_steps=4 format=3 uid="uid://dwqjm0pv8irc"]
+[gd_scene load_steps=3 format=3 uid="uid://d0ifjp7q6ir61"]
 
-[ext_resource type="Script" path="res://FriendsPanel.gd" id="1_panel"]
+[ext_resource type="Script" uid="uid://bb78hx386dq0w" path="res://FriendsPanel.gd" id="1_panel"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.1, 0.1, 0.1, 0.9)
-border_color = Color(0.4, 0.4, 0.4, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark"]
-bg_color = Color(0.08, 0.08, 0.08, 0.95)
-border_color = Color(0.3, 0.3, 0.3, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
+border_color = Color(0.4, 0.4, 0.4, 1)
 
 [node name="FriendsPanel" type="PanelContainer"]
 custom_minimum_size = Vector2(400, 600)
@@ -34,8 +26,8 @@ text = "👥 Friends"
 horizontal_alignment = 1
 
 [node name="SearchBox" type="HBoxContainer" parent="VBoxContainer"]
-layout_mode = 2
 custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
 
 [node name="SearchInput" type="LineEdit" parent="VBoxContainer/SearchBox"]
 layout_mode = 2
@@ -44,17 +36,18 @@ placeholder_text = "Search users..."
 clear_button_enabled = true
 
 [node name="SearchButton" type="Button" parent="VBoxContainer/SearchBox"]
-layout_mode = 2
 custom_minimum_size = Vector2(60, 40)
+layout_mode = 2
 text = "🔍"
 
 [node name="TabContainer" type="TabContainer" parent="VBoxContainer"]
 layout_mode = 2
 size_flags_vertical = 3
+current_tab = 0
 
 [node name="FriendsTab" type="VBoxContainer" parent="VBoxContainer/TabContainer"]
 layout_mode = 2
-script = SubResource("StyleBoxFlat_dark")
+metadata/_tab_index = 0
 
 [node name="FriendsList" type="ScrollContainer" parent="VBoxContainer/TabContainer/FriendsTab"]
 layout_mode = 2
@@ -65,7 +58,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="RequestsTab" type="VBoxContainer" parent="VBoxContainer/TabContainer"]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 1
 
 [node name="RequestsLabel" type="Label" parent="VBoxContainer/TabContainer/RequestsTab"]
 layout_mode = 2
@@ -82,7 +77,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="SearchResultsTab" type="VBoxContainer" parent="VBoxContainer/TabContainer"]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 2
 
 [node name="SearchLabel" type="Label" parent="VBoxContainer/TabContainer/SearchResultsTab"]
 layout_mode = 2
@@ -98,9 +95,28 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BottomButtons" type="HBoxContainer" parent="VBoxContainer"]
+[node name="AllUsersTab" type="VBoxContainer" parent="VBoxContainer/TabContainer"]
+visible = false
 layout_mode = 2
+metadata/_tab_index = 3
+
+[node name="AllUsersLabel" type="Label" parent="VBoxContainer/TabContainer/AllUsersTab"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "All Users (0)"
+horizontal_alignment = 1
+
+[node name="AllUsersList" type="ScrollContainer" parent="VBoxContainer/TabContainer/AllUsersTab"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="AllUsersVBox" type="VBoxContainer" parent="VBoxContainer/TabContainer/AllUsersTab/AllUsersList"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BottomButtons" type="HBoxContainer" parent="VBoxContainer"]
 custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
 
 [node name="RefreshButton" type="Button" parent="VBoxContainer/BottomButtons"]
 layout_mode = 2

@@ -6,8 +6,10 @@ extends PanelContainer
 @onready var friends_vbox = $VBoxContainer/TabContainer/FriendsTab/FriendsList/FriendsVBox
 @onready var requests_vbox = $VBoxContainer/TabContainer/RequestsTab/RequestsList/RequestsVBox
 @onready var results_vbox = $VBoxContainer/TabContainer/SearchResultsTab/ResultsList/ResultsVBox
+@onready var all_users_vbox = $VBoxContainer/TabContainer/AllUsersTab/AllUsersList/AllUsersVBox
 @onready var requests_label = $VBoxContainer/TabContainer/RequestsTab/RequestsLabel
 @onready var search_label = $VBoxContainer/TabContainer/SearchResultsTab/SearchLabel
+@onready var all_users_label = $VBoxContainer/TabContainer/AllUsersTab/AllUsersLabel
 @onready var refresh_button = $VBoxContainer/BottomButtons/RefreshButton
 @onready var close_button = $VBoxContainer/BottomButtons/CloseButton
 
@@ -34,8 +36,23 @@ func _ready() -> void:
 
 func refresh_ui() -> void:
 	"""Refresh all UI displays"""
+	print("\n=== FriendsPanel.refresh_ui() ===")
+	
+	# Make sure we have UserSystem
+	if user_system == null:
+		user_system = get_node_or_null("/root/UserSystem")
+		if user_system == null:
+			print("ERROR: UserSystem not found!")
+			return
+	
+	# Reload data from file
+	user_system.load_all_users()
+	print("DEBUG: UserSystem users after load: ", user_system.users.size())
+	print("DEBUG: User keys: ", user_system.users.keys())
+	
 	_update_friends_list()
 	_update_friend_requests()
+	_update_all_users()
 
 func _update_friends_list() -> void:
 	"""Update the friends list display"""
@@ -270,6 +287,88 @@ func _on_refresh_pressed() -> void:
 	"""Refresh all displays"""
 	refresh_ui()
 	print("✓ Friends list refreshed")
+
+func _update_all_users() -> void:
+	"""Update the browse all users display"""
+	# Clear existing items
+	for child in all_users_vbox.get_children():
+		child.queue_free()
+	
+	# Get all users from UserSystem (don't reload, already loaded in refresh_ui)
+	var all_users = user_system.get_all_users()
+	print("DEBUG: get_all_users returned: ", all_users.size(), " users")
+	print("DEBUG: All users keys: ", all_users.keys())
+	
+	var user_list = []
+	
+	# Convert to array and filter out self and current friends
+	var current_friends = user_system.get_friends(current_user)
+	print("DEBUG: Current user: ", current_user)
+	print("DEBUG: Current friends: ", current_friends)
+	
+	for username in all_users.keys():
+		if username != current_user and username not in current_friends:
+			var user_data = all_users[username]
+			user_list.append({
+				"username": username,
+				"points": user_data.get("points", 0),
+				"sessions": user_data.get("sessions", 0)
+			})
+	
+	print("DEBUG: User list after filtering: ", user_list.size(), " users")
+	
+	# Sort by points descending
+	user_list.sort_custom(func(a, b): return a["points"] > b["points"])
+	
+	all_users_label.text = "All Users (" + str(user_list.size()) + ")"
+	
+	if user_list.is_empty():
+		var label = Label.new()
+		label.text = "No other users available"
+		label.add_theme_color_override("font_color", Color.GRAY)
+		all_users_vbox.add_child(label)
+		print("DEBUG: No users to display")
+		return
+	
+	for user in user_list:
+		var panel = PanelContainer.new()
+		panel.custom_minimum_size = Vector2(0, 60)
+		
+		var style = StyleBoxFlat.new()
+		style.bg_color = Color(0.1, 0.15, 0.2, 1)
+		style.border_color = Color(0.2, 0.4, 0.5, 1)
+		style.set_border_enabled_all(true)
+		style.border_width_left = 1
+		style.border_width_top = 1
+		style.border_width_right = 1
+		style.border_width_bottom = 1
+		panel.add_theme_stylebox_override("panel", style)
+		
+		var hbox = HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 10)
+		panel.add_child(hbox)
+		
+		# Username
+		var username_label = Label.new()
+		username_label.text = "👤 " + user["username"]
+		username_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.add_child(username_label)
+		
+		# Points
+		var points_label = Label.new()
+		points_label.text = "⭐ " + str(user["points"])
+		hbox.add_child(points_label)
+		
+		# Add button
+		var add_btn = Button.new()
+		add_btn.text = "➕ Add"
+		add_btn.custom_minimum_size = Vector2(60, 0)
+		add_btn.pressed.connect(_on_send_request.bindv([user["username"]]))
+		hbox.add_child(add_btn)
+		
+		all_users_vbox.add_child(panel)
+	
+	print("✓ Updated all users list: ", user_list.size(), " users")
 
 func _on_close_pressed() -> void:
 	"""Close the friends panel"""

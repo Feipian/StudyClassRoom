@@ -254,6 +254,8 @@ func load_all_users() -> void:
 	
 	if err != OK:
 		print("⚠️ No user data file found, starting fresh (Path: ", USER_DATA_PATH, ")")
+		print("⚠️ Error code: ", err)
+		print("⚠️ File exists? ", ResourceLoader.exists(USER_DATA_PATH))
 		return
 	
 	print("📂 Loading users from: ", USER_DATA_PATH)
@@ -261,6 +263,7 @@ func load_all_users() -> void:
 	var keys = cfg.get_section_keys(USER_SECTION)
 	if not keys:
 		print("⚠️ No users found in config file")
+		print("⚠️ Available sections: ", cfg.get_sections())
 		return
 	
 	print("📂 Found ", keys.size(), " keys in section: ", USER_SECTION)
@@ -615,3 +618,29 @@ func print_friends_list(username: String) -> void:
 		var friend = friends[i]
 		print(str(i + 1), ". ", friend["username"], " - ⭐ ", friend["total_points"], " points")
 	print("=".repeat(30))
+
+## DEBUG: Print raw file contents
+func debug_print_file_contents() -> void:
+	"""Print the raw contents of the user data file for debugging"""
+	print("\n=== DEBUG: Raw File Contents ===")
+	print("File path: ", USER_DATA_PATH)
+	print("File exists? ", ResourceLoader.exists(USER_DATA_PATH))
+	
+	var cfg = ConfigFile.new()
+	var err = cfg.load(USER_DATA_PATH)
+	
+	if err != OK:
+		print("ERROR: Could not load file (error code: ", err, ")")
+		return
+	
+	print("Sections: ", cfg.get_sections())
+	print("Users section keys: ", cfg.get_section_keys(USER_SECTION))
+	print("Passwords section keys: ", cfg.get_section_keys(PASSWORD_SECTION))
+	
+	# Print each user entry
+	var keys = cfg.get_section_keys(USER_SECTION)
+	for key in keys:
+		var value = cfg.get_value(USER_SECTION, key)
+		print("User '", key, "': ", str(value).substr(0, 100), "...")
+	
+	print("=== END DEBUG ===\n")

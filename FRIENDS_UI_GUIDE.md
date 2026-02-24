@@ -13,7 +13,7 @@ The Friends system is now fully integrated into your Lobby scene with a beautifu
 
 ### Features Available
 
-#### 1. Friends Tab (Left-most tab)
+#### 1. Friends Tab (First tab)
 **View your friends with their stats:**
 - 👤 Friend's username
 - ⭐ Total points they've earned
@@ -22,7 +22,7 @@ The Friends system is now fully integrated into your Lobby scene with a beautifu
 
 **Empty state:** "No friends yet. Search and add friends!"
 
-#### 2. Friend Requests Tab (Middle tab)
+#### 2. Friend Requests Tab (Second tab)
 **Manage incoming friend requests:**
 - Shows count: "Friend Requests (X)"
 - For each request shows:
@@ -33,8 +33,8 @@ The Friends system is now fully integrated into your Lobby scene with a beautifu
 
 **Empty state:** "No pending requests"
 
-#### 3. Search Results Tab (Right-most tab)
-**Find and add new friends:**
+#### 3. Search Results Tab (Third tab)
+**Find specific users and add new friends:**
 - Enter username in search box: "Search users..."
 - Click 🔍 button or press Enter
 - Results show:
@@ -45,11 +45,25 @@ The Friends system is now fully integrated into your Lobby scene with a beautifu
 
 **Empty state:** "No users found"
 
+#### 4. All Users Tab (Fourth tab) - NEW! 🆕
+**Browse and add all available users:**
+- Automatically shows all users sorted by points (highest first)
+- Excludes yourself and current friends
+- Shows count: "All Users (X)"
+- Each user displays:
+  - 👤 Username
+  - ⭐ Their total points
+  - ➕ Add button (sends friend request)
+- Perfect for discovering new people to befriend!
+
+**Empty state:** "No other users available"
+
 ### Tab Navigation
 Click tabs at the top to switch between:
 1. **Friends** - Your current friends
 2. **Requests** - Pending friend requests
-3. **Search** - Search results
+3. **Search** - Search results for specific username
+4. **All Users** - Browse all available users to add
 
 ### Bottom Action Buttons
 - **🔄 Refresh** - Reload all friend data
@@ -101,13 +115,19 @@ Appears in both "Friends" tabs
 │                                     │
 │ [Search box] [🔍]                  │
 │                                     │
-│ ┌─ Friends ─┬─ Requests ─┬─ Results─┤
+│ ┌─ Friends ─┬─ Requests ─┬─ Search ─┬─ All Users ─┤
 │ │                                   │
-│ │  👤 John                          │
-│ │  ⭐ 250  📚 15  [✗ Remove]       │
+│ │ Browse All Users (45)             │
+│ │ Sorted by points (highest first)  │
 │ │                                   │
-│ │  👤 Alice                         │
-│ │  ⭐ 180  📚 12  [✗ Remove]       │
+│ │  👤 David                         │
+│ │  ⭐ 320  [➕ Add]                │
+│ │                                   │
+│ │  � Emma                          │
+│ │  ⭐ 295  [➕ Add]                │
+│ │                                   │
+│ │  👤 Frank                         │
+│ │  ⭐ 280  [➕ Add]                │
 │ │                                   │
 │ └───────────────────────────────────┤
 │                                     │

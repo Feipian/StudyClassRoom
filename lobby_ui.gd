@@ -127,9 +127,13 @@ func _setup_server_view() -> void:
 	room_list.visible = false
 	join_button.visible = false
 	refresh_button.visible = false
-	back_button.visible = false
+	back_button.visible = true
 	
 	start_button.pressed.connect(_on_start_pressed)
+	
+	if not back_button.pressed.is_connected(_on_back_pressed):
+		back_button.pressed.connect(_on_back_pressed)
+		print("✓ Connected back_button.pressed for server view")
 	
 	# Connect to multiplayer signals to update player count
 	if not multiplayer.peer_connected.is_connected(_on_player_connected):
@@ -463,14 +467,37 @@ func _on_join_pressed() -> void:
 		is_connecting = false
 
 func _on_back_pressed() -> void:
-	"""Go back to main menu"""
-	# Stop server discovery if we were searching
+	"""Go back to main menu and properly disconnect"""
+	print("🔙 Going back to Main Menu...")
+	
+	# Stop server discovery if we were searching (client side)
 	NetworkController.stop_server_discovery()
+	
+	# Disconnect and shutdown server if active (server side)
+	if NetworkController.server_active:
+		print("🔴 Shutting down server...")
+		# Stop broadcasting server
+		var broadcast_timer = get_node_or_null("/root/NetworkController/ServerBroadcastTimer")
+		if broadcast_timer:
+			broadcast_timer.queue_free()
+		# Remove multiplayer peer and reset connection
+		NetworkController.remove_multiplayer_peer()
+	
+	print("✓ Cleanup complete, transitioning to main menu...")
 	get_tree().change_scene_to_file("res://main_menu.tscn")
 
 func _exit_tree() -> void:
 	"""Clean up when leaving the scene"""
+	print("🧹 Cleaning up Lobby UI...")
 	NetworkController.stop_server_discovery()
+	
+	# Also cleanup server if active when leaving
+	if NetworkController.server_active:
+		print("🔴 Server still active, shutting down...")
+		var broadcast_timer = get_node_or_null("/root/NetworkController/ServerBroadcastTimer")
+		if broadcast_timer:
+			broadcast_timer.queue_free()
+		NetworkController.remove_multiplayer_peer()
 
 func _on_friends_pressed() -> void:
 	"""Open friends panel"""
