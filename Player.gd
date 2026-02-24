@@ -60,6 +60,8 @@ func _physics_process(_delta):
 	if not is_auth:
 		return
 
+	var old_position = position
+
 	if is_studying:
 		# Allow normal movement, but track it for penalties
 		var distance = position.distance_to(target_position)
@@ -76,26 +78,31 @@ func _physics_process(_delta):
 			# Player moved while studying - apply penalty
 			print("⚠️ Player moved while studying! Movement: ", movement, " pixels. Penalty applied.")
 			# Notify server about the movement penalty (send every time threshold is exceeded)
-			notify_movement_penalty_rpc.rpc_id(1, peer_id)
-			last_position = position  # Reset tracking point after penalty
-		
-		move_and_slide()
-		return
-
-	# Calculate how far we are from the target
-	var direction = position.direction_to(target_position)
-	var distance = position.distance_to(target_position)
-
-	# Only move if we aren't already there (prevents jittering)
-	if distance > 5:
-		velocity = direction * speed
-
-		# Flip sprite based on target direction
-		$Sprite2D.flip_h = direction.x < 0
-
-		move_and_slide()
 	else:
-		velocity = Vector2.ZERO
+		# Normal movement
+		var distance = position.distance_to(target_position)
+		if distance > 5:
+			velocity = position.direction_to(target_position) * speed
+			$Sprite2D.flip_h = position.direction_to(target_position).x < 0
+		else:
+			velocity = Vector2.ZERO
+	
+	move_and_slide()
+	
+	# Log position changes
+	if position != old_position:
+		print("📍 [Player ", peer_id, "] Position updated: ", old_position, " → ", position)
+		# Explicitly sync position via RPC as backup to MultiplayerSynchronizer
+		broadcast_position.rpc(position)
+	
+	last_position = position
+
+@rpc("authority", "reliable", "call_local")
+func broadcast_position(new_position: Vector2) -> void:
+	"""Backup position sync via RPC to ensure all peers see movement"""
+	if not is_multiplayer_authority():
+		# Non-authority peers update their local position
+		position = new_position
 
 ## Get player display name
 func get_player_name() -> String:

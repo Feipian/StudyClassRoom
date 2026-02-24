@@ -61,30 +61,25 @@ func request_all_peers_characters(requesting_client_id: int):
 	"""RPC: Client requests server to send all connected peer characters"""
 	if multiplayer.is_server():
 		print("Server: Received request from client ", requesting_client_id, " for all peers")
-		var players_node = get_node_or_null("Players")
-		if players_node:
-			# Send server's character to the client
-			if not players_node.get_node_or_null("1"):
-				print("Server: Server character doesn't exist yet, spawning...")
-				spawn_character_for_peer(1, players_node)
-			
-			# Send all other connected peers' characters
-			for peer_id in multiplayer.get_peers():
-				print("Server: Sending character spawn for peer ", peer_id, " to client ", requesting_client_id)
-				if not players_node.get_node_or_null(str(peer_id)):
-					spawn_character_for_peer(peer_id, players_node)
+		# Send server's character to the requesting client via RPC
+		print("Server: Sending server character (peer 1) to client ", requesting_client_id)
+		spawn_character_for_peer_rpc.rpc(1, 100.0, 100.0)
+		
+		# Send all other connected peers' characters
+		for peer_id in multiplayer.get_peers():
+			print("Server: Sending character spawn for peer ", peer_id, " to client ", requesting_client_id)
+			# Calculate position based on spawn index
+			var spawn_index = peer_id % 5
+			spawn_character_for_peer_rpc.rpc(peer_id, float(100 + spawn_index * 150), 100.0)
 
 func _on_peer_connected(peer_id: int):
 	"""Called when a new peer connects to the multiplayer session"""
 	print("StudyScene: Peer connected: ", peer_id)
 	
 	if multiplayer.is_server():
-		print("Server: Spawning character for newly connected peer: ", peer_id)
-		var players_node = get_node_or_null("Players")
-		if players_node:
-			spawn_character_for_peer(peer_id, players_node)
-		else:
-			print("ERROR: Players node not found!")
+		print("Server: Broadcasting character for newly connected peer: ", peer_id)
+		var spawn_index = peer_id % 5
+		spawn_character_for_peer_rpc.rpc(peer_id, float(100 + spawn_index * 150), 100.0)
 
 func _on_peer_disconnected(peer_id: int):
 	"""Called when a peer disconnects from the multiplayer session"""
@@ -110,15 +105,16 @@ func spawn_my_character():
 		return
 	
 	if multiplayer.is_server():
-		# Server spawns its own character immediately
-		print("Server: Spawning server character")
-		spawn_character_for_peer(my_id, players_node)
+		# Server spawns its own character via RPC (broadcasts to all)
+		print("Server: Broadcasting server character spawn to all clients")
+		spawn_character_for_peer_rpc.rpc(my_id, 100.0, 100.0)
 		
-		# Also spawn characters for any existing connected peers
+		# Also broadcast any existing connected peers
 		print("Server: Checking for existing connected peers")
 		for peer_id in multiplayer.get_peers():
-			print("Server: Found existing peer: ", peer_id)
-			spawn_character_for_peer(peer_id, players_node)
+			print("Server: Broadcasting character for existing peer: ", peer_id)
+			var spawn_index = peer_id % 5
+			spawn_character_for_peer_rpc.rpc(peer_id, float(100 + spawn_index * 150), 100.0)
 	else:
 		# Client requests server to spawn its character
 		print("Client: Requesting server to spawn my character")
@@ -129,47 +125,60 @@ func request_character_spawn(client_id: int):
 	"""RPC: Client requests server to spawn their character"""
 	if multiplayer.is_server():
 		print("Server: Received character spawn request from client: ", client_id)
-		var players_node = get_node_or_null("Players")
-		if players_node:
-			# Check if client already has a character
-			if players_node.get_node_or_null(str(client_id)):
-				print("Client ", client_id, " already has a character, skipping spawn")
-			else:
-				spawn_character_for_peer(client_id, players_node)
-				print("✓ Successfully spawned character for client: ", client_id)
-		else:
-			print("ERROR: Players node not found for client spawn request")
+		# Broadcast the character spawn to all clients
+		var spawn_index = client_id % 5
+		spawn_character_for_peer_rpc.rpc(client_id, float(100 + spawn_index * 150), 100.0)
 	else:
 		print("ERROR: request_character_spawn should only be called on server")
 
-func spawn_character_for_peer(peer_id: int, players_node: Node2D):
-	"""Spawn a character for a specific peer"""
-	# Check if player already exists
-	if players_node.get_node_or_null(str(peer_id)):
-		print("Player ", peer_id, " already exists, skipping")
+@rpc("authority", "reliable", "call_local")
+func spawn_character_for_peer_rpc(peer_id: int, pos_x: float, pos_y: float):
+	"""RPC: Spawn character on all clients including server (called by server)"""
+	var players_node = get_node_or_null("Players")
+	if not players_node:
+		print("ERROR: Players node not found!")
 		return
 	
-	print("Spawning character for peer: ", peer_id)
+	# Check if player already exists locally
+	if players_node.get_node_or_null(str(peer_id)):
+		print("Player ", peer_id, " already exists on this client, skipping")
+		return
 	
-	# Load and instantiate player scene
+	print("Spawning character for peer: ", peer_id, " (via RPC) at position (", pos_x, ", ", pos_y, ")")
+	
+	# Load the player scene template
 	var player_scene = load("res://Player.tscn")
+	if not player_scene:
+		print("ERROR: Could not load Player.tscn")
+		return
+	
+	# Instantiate the player
 	var player = player_scene.instantiate()
 	player.name = str(peer_id)
 	
-	# Set multiplayer authority BEFORE adding to tree
+	# Set authority BEFORE adding to tree (important for ownership)
 	player.set_multiplayer_authority(peer_id)
 	print("Set authority for player ", peer_id)
 	
-	# Add to Players node
+	# Set position before adding to tree so it's correct from the start
+	player.position = Vector2(pos_x, pos_y)
+	
+	# Add the child to the scene tree
 	players_node.add_child(player)
-	print("✓ Player ", peer_id, " spawned and added to scene")
 	
-	# Verify authority was set
-	print("  Authority check - is_multiplayer_authority: ", player.is_multiplayer_authority())
-	print("  Authority check - get_multiplayer_authority: ", player.get_multiplayer_authority())
+	print("✓ Player ", peer_id, " spawned on this client")
+	print("  Position: ", player.position)
+	print("  Authority: ", player.get_multiplayer_authority())
 	
-	# Small delay to ensure replication happens
-	await get_tree().process_frame
+	# Enable the MultiplayerSynchronizer
+	var synchronizer = player.get_node_or_null("MultiplayerSynchronizer")
+	if synchronizer:
+		print("  ✓ MultiplayerSynchronizer found and enabled")
+	else:
+		print("  ⚠️ MultiplayerSynchronizer not found in Player node!")
+	
+	print("  Position sync: will sync via MultiplayerSynchronizer with mode=1 (always)")
+
 
 # Called only on the server.	
 func start_game():

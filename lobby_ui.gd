@@ -296,6 +296,7 @@ func _on_join_ip_pressed() -> void:
 		
 		is_connecting = false
 
+
 func _set_server_ready() -> void:
 	"""Update server status to ready"""
 	server_status_indicator.color = Color.GREEN
@@ -491,13 +492,9 @@ func _exit_tree() -> void:
 	print("🧹 Cleaning up Lobby UI...")
 	NetworkController.stop_server_discovery()
 	
-	# Also cleanup server if active when leaving
-	if NetworkController.server_active:
-		print("🔴 Server still active, shutting down...")
-		var broadcast_timer = get_node_or_null("/root/NetworkController/ServerBroadcastTimer")
-		if broadcast_timer:
-			broadcast_timer.queue_free()
-		NetworkController.remove_multiplayer_peer()
+	# NOTE: Do NOT shutdown the server here!
+	# The server should keep running when transitioning to StudyScene
+	# Only shutdown happens in _on_back_pressed() when explicitly going back to menu
 
 func _on_friends_pressed() -> void:
 	"""Open friends panel"""

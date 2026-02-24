@@ -163,7 +163,7 @@ script = ExtResource("4_1k1js")
 
 [node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="Players"]
 _spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
-spawn_path = NodePath("..")
+spawn_path = NodePath(".")
 
 [connection signal="value_changed" from="CanvasLayer/StudyTimeSpinBox" to="StudyLogic" method="_on_study_time_spin_box_value_changed"]
 [connection signal="pressed" from="CanvasLayer/ExitStudyButton" to="StudyLogic" method="_on_exit_study_pressed"]

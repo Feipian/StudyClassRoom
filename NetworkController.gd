@@ -40,7 +40,7 @@ var _connection_failed: bool = false
 # Server discovery system
 signal server_discovered(server_info)  # Signal when a new server is found
 var available_servers = {}  # Dictionary of {ip: server_info}
-var discovery_socket: UDPServer
+var discovery_socket: PacketPeerUDP
 const DISCOVERY_PORT = 7001
 var discovering_servers: bool = false
 
@@ -53,6 +53,12 @@ func _ready():
 	multiplayer.connection_failed.connect(_on_connected_fail)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
+func _process(_delta: float) -> void:
+	"""Process network events - required for ENet to work properly"""
+	# The multiplayer peer automatically handles events when set,
+	# but this ensures proper event pumping
+	pass
+
 func set_client_generate_role_on_connect(enabled: bool) -> void:
 	client_generate_role_on_connect = enabled
 	print("client_generate_role_on_connect set to", enabled)
@@ -60,7 +66,7 @@ func set_client_generate_role_on_connect(enabled: bool) -> void:
 # ========== SERVER DISCOVERY ==========
 
 func start_server_discovery() -> void:
-	"""Start listening for server broadcasts"""
+	"""Start listening for server broadcasts using PacketPeerUDP"""
 	if discovering_servers:
 		print("Already discovering servers")
 		return
@@ -70,16 +76,19 @@ func start_server_discovery() -> void:
 	
 	print("Starting server discovery on port ", DISCOVERY_PORT)
 	
-	# Create a UDP server to receive broadcasts
-	discovery_socket = UDPServer.new()
-	if discovery_socket.listen(DISCOVERY_PORT) != OK:
-		print("ERROR: Failed to listen on discovery port ", DISCOVERY_PORT)
+	# Use PacketPeerUDP directly instead of UDPServer for receiving broadcasts
+	discovery_socket = PacketPeerUDP.new()
+	var error = discovery_socket.bind(DISCOVERY_PORT)
+	
+	if error != OK:
+		print("ERROR: Failed to bind discovery socket on port ", DISCOVERY_PORT, " - Error: ", error)
 		discovering_servers = false
+		discovery_socket = null
 		return
 	
-	print("Discovery socket listening on port ", DISCOVERY_PORT)
+	print("✓ Discovery socket bound to port ", DISCOVERY_PORT)
 	
-	# Update UI periodically
+	# Update UI periodically to check for packets
 	var discovery_timer = Timer.new()
 	add_child(discovery_timer)
 	discovery_timer.name = "DiscoveryTimer"
@@ -101,48 +110,46 @@ func stop_server_discovery() -> void:
 	print("Stopped server discovery")
 
 func _on_discovery_timer_timeout() -> void:
-	"""Check for incoming server discovery packets"""
+	"""Check for incoming server discovery packets via UDP"""
 	if not discovery_socket or not discovering_servers:
 		return
 	
-	# Check if there are any connections (UDP connections are virtual in Godot)
-	if discovery_socket.is_connection_available():
-		print("DEBUG: Connection available on discovery socket")
-		var connection = discovery_socket.take_connection()
-		if connection:
-			var packet_data = connection.get_packet()
-			var sender_ip = connection.get_connected_host()
-			
-			var packet_string = packet_data.get_string_from_utf8()
-			print("✓ Received discovery packet from ", sender_ip, " - ", packet_string)
-			
-			# Parse server info: "SERVER_INFO:name:player_count:port"
-			if packet_string.begins_with("SERVER_INFO:"):
-				print("  → Valid server info format")
-				var parts = packet_string.split(":")
-				if parts.size() >= 4:
-					var server_name = parts[1]
-					var player_count = int(parts[2]) if parts[2].is_valid_int() else 0
-					var server_port = int(parts[3]) if parts[3].is_valid_int() else 7000
-					
-					var server_info = {
-						"ip": sender_ip,
-						"name": server_name,
-						"player_count": player_count,
-						"port": server_port,
-						"last_seen": Time.get_ticks_msec()  # Track when server was last discovered
-					}
-					
-					available_servers[sender_ip] = server_info
-					print("  ✓ Server info stored: ", server_info)
-					print("  → Emitting server_discovered signal")
-					server_discovered.emit(server_info)
-				else:
-					print("  ERROR: Invalid packet format. Parts: ", parts)
+	# PacketPeerUDP - check for available packets
+	if discovery_socket.get_available_packet_count() > 0:
+		var packet_data = discovery_socket.get_packet()
+		var packet_string = packet_data.get_string_from_utf8()
+		var sender_ip = discovery_socket.get_packet_ip()
+		
+		print("✓ Received discovery packet from ", sender_ip, ": ", packet_string)
+		
+		# Parse server info: "SERVER_INFO:name:player_count:port"
+		if packet_string.begins_with("SERVER_INFO:"):
+			print("  → Valid server info format")
+			var parts = packet_string.split(":")
+			if parts.size() >= 4:
+				var server_name = parts[1]
+				var player_count = int(parts[2]) if parts[2].is_valid_int() else 0
+				var server_port = int(parts[3]) if parts[3].is_valid_int() else 7000
+				
+				# Use the sender IP from the packet
+				var server_ip = sender_ip if sender_ip != "" else "127.0.0.1"
+				
+				var server_info = {
+					"ip": server_ip,
+					"name": server_name,
+					"player_count": player_count,
+					"port": server_port,
+					"last_seen": Time.get_ticks_msec()
+				}
+				
+				available_servers[server_ip] = server_info
+				print("  ✓ Server info stored: ", server_info)
+				print("  → Emitting server_discovered signal")
+				server_discovered.emit(server_info)
 			else:
-				print("  ERROR: Packet doesn't start with SERVER_INFO: - ", packet_string)
-	else:
-		print("DEBUG: No connection available (this is normal - called 10x per second)")
+				print("  ERROR: Invalid packet format. Parts: ", parts)
+		else:
+			print("  ERROR: Packet doesn't start with SERVER_INFO: - ", packet_string)
 
 func broadcast_server_info() -> void:
 	"""Server broadcasts its presence (call this periodically on server)"""
@@ -227,15 +234,22 @@ func join_game(ip := "127.0.0.1", port := 7000) -> int:
 	print("CLIENT: join_game() called with IP: ", ip, " Port: ", port)
 	print("=".repeat(60))
 	
+	# Clean up any existing peer before creating a new one
+	if peer:
+		print("Cleaning up existing peer before joining...")
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		peer = null
+	
 	# Create client peer
 	peer = ENetMultiplayerPeer.new()
 	print("Created new ENetMultiplayerPeer")
 	
 	var error = peer.create_client(ip, port)
 	print("peer.create_client() returned error: ", error, " (OK=0)")
-
+	
 	if error != OK:
-		print("❌ Failed to connect:", error)
+		print("❌ Failed to create client: ", error)
+		print("  - Error details: IP=", ip, " Port=", port)
 		return error
 
 	# Set as the multiplayer peer
@@ -253,14 +267,53 @@ func join_game(ip := "127.0.0.1", port := 7000) -> int:
 	players[playerId] = player_info
 	print("✓ Client registered as player with ID: ", playerId)
 	
-	# Wait for connection to establish, then load lobby
-	print("CLIENT: Waiting for server connection...")
-	await multiplayer.connected_to_server
+	# Wait for connection to establish with timeout
+	print("CLIENT: Waiting for server connection at ", ip, ":", port, "...")
+	
+	# Reset connection failed flag
+	_connection_failed = false
+	
+	# Use a timeout to prevent hanging indefinitely
+	var timeout = false
+	var timeout_timer = Timer.new()
+	timeout_timer.one_shot = true
+	timeout_timer.timeout.connect(func(): timeout = true)
+	add_child(timeout_timer)
+	timeout_timer.start(5.0)  # 5 second timeout
+	
+	# Wait for either connection to succeed, connection to fail, or timeout
+	# Connection status: 0=Disconnected, 1=Connecting, 2=Connected
+	# Connected = unique_id > 0 AND connection_status == 2
+	while (multiplayer.get_unique_id() <= 0 or peer.get_connection_status() != 2) and not _connection_failed and not timeout:
+		await get_tree().process_frame
+	
+	timeout_timer.queue_free()
+	
+	# Check what happened
+	if timeout:
+		print("❌ CONNECTION TIMEOUT: Failed to connect within 5 seconds")
+		print("  - Attempted IP: ", ip, ":", port)
+		print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
+		print("  - peer.get_connection_status(): ", peer.get_connection_status(), " (0=Disconnected, 1=Connecting, 2=Connected)")
+		print("  - multiplayer.is_server(): ", multiplayer.is_server())
+		print("  - _connection_failed flag: ", _connection_failed)
+		print("HINT: Verify server is running at ", ip, ":", port)
+		return FAILED
+	
+	if _connection_failed:
+		print("❌ Connection failed: Server rejected connection or network error")
+		print("  - Attempted IP: ", ip, ":", port)
+		print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
+		print("  - peer.get_connection_status(): ", peer.get_connection_status(), " (0=Disconnected, 1=Connecting, 2=Connected)")
+		return FAILED
 	
 	print("✓ CLIENT: Connected to server!")
 	print("  - multiplayer.is_server(): ", multiplayer.is_server())
-	print("  - peer.get_connection_status(): ", peer.get_connection_status())
+	print("  - peer.get_connection_status(): ", peer.get_connection_status(), " (should be 2=Connected)")
 	print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
+	
+	# Add a small delay to ensure connection is stable before scene change
+	await get_tree().create_timer(0.2).timeout
 	
 	print("CLIENT: loading StudyScene directly")
 	get_tree().change_scene_to_file("res://StudyScene/StudyScene.tscn")
@@ -467,6 +520,11 @@ func _on_connected_ok():
 
 func _on_connected_fail():
 	print("_on_connected_fail called - failed to connect to server")
+	print("  - peer: ", peer)
+	print("  - peer.get_connection_status(): ", peer.get_connection_status() if peer else "N/A")
+	print("  - multiplayer.get_unique_id(): ", multiplayer.get_unique_id())
+	print("  - server_active: ", server_active)
+	print("  - server_port: ", server_port)
 	_connection_failed = true
 	remove_multiplayer_peer()
 

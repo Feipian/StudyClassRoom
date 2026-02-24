@@ -15,6 +15,10 @@ var user_system: Node = null
 var mode = "login"
 var current_user = ""
 
+# DEBUG: Auto-login credentials (set to empty strings to disable)
+const DEBUG_AUTO_LOGIN_USERNAME = "ming"  # Change this to auto-login
+const DEBUG_AUTO_LOGIN_PASSWORD = "123456"  # Change this to auto-login
+
 func _ready() -> void:
 	username_input.placeholder_text = "Enter username"
 	password_input.placeholder_text = "Enter password"
@@ -30,7 +34,14 @@ func _ready() -> void:
 	# Initialize UserSystem
 	_initialize_user_system()
 	
-	print("✓ LoginScreen ready")
+	# DEBUG: Try auto-login if credentials are set
+	if DEBUG_AUTO_LOGIN_USERNAME != "" and DEBUG_AUTO_LOGIN_PASSWORD != "":
+		print("🔐 DEBUG: Attempting auto-login with username: ", DEBUG_AUTO_LOGIN_USERNAME)
+		await get_tree().process_frame  # Wait one frame for UserSystem to initialize
+		_attempt_auto_login()
+	else:
+		print("✓ LoginScreen ready (auto-login disabled)")
+
 
 func _initialize_user_system() -> void:
 	"""Initialize UserSystem - try to get it from root first, then create it"""
@@ -135,6 +146,27 @@ func show_error(message: String) -> void:
 		error_label.add_theme_color_override("font_color", Color.RED)
 	else:
 		error_label.add_theme_color_override("font_color", Color.WHITE)
+
+func _attempt_auto_login() -> void:
+	"""Auto-login with debug credentials"""
+	if not user_system:
+		print("ERROR: UserSystem not initialized for auto-login!")
+		return
+	
+	print("🔐 DEBUG: Auto-login attempt for: ", DEBUG_AUTO_LOGIN_USERNAME)
+	
+	# Try to login
+	if user_system.login_user(DEBUG_AUTO_LOGIN_USERNAME, DEBUG_AUTO_LOGIN_PASSWORD):
+		current_user = DEBUG_AUTO_LOGIN_USERNAME
+		show_error("")  # Clear error
+		print("✓ AUTO-LOGIN successful: ", DEBUG_AUTO_LOGIN_USERNAME)
+		# Give time for UI to update before transitioning
+		await get_tree().create_timer(0.5).timeout
+		get_tree().change_scene_to_file("res://main_menu.tscn")
+	else:
+		print("❌ AUTO-LOGIN failed for: ", DEBUG_AUTO_LOGIN_USERNAME)
+		show_error("Auto-login failed. Please login manually.")
+		password_input.grab_focus()
 
 func _proceed_to_lobby() -> void:
 	"""Navigate to lobby after successful login"""
