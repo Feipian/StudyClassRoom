@@ -9,9 +9,11 @@ const STUDY_SCENE = preload("res://StudyScene/StudyScene.tscn")
 @onready var join_button: Button = $VBox/ButtonContainer/JoinButton
 @onready var refresh_button: Button = $VBox/ButtonContainer/RefreshButton
 @onready var back_button: Button = $VBox/ButtonContainer/BackButton
+@onready var friends_button: Button = $VBox/ButtonContainer/FriendsButton
 @onready var ip_input: LineEdit = $VBox/ManualIPContainer/IPInput
 @onready var join_ip_button: Button = $VBox/ManualIPContainer/JoinIPButton
 @onready var port_input: LineEdit = $VBox/PortContainer/PortInput
+@onready var friends_panel_container: CenterContainer = $FriendsPanelContainer
 
 var selected_server_ip: String = ""
 var available_ips = []  # Start with empty list, discover servers dynamically
@@ -170,6 +172,10 @@ func _setup_client_view() -> void:
 	if not back_button.pressed.is_connected(_on_back_pressed):
 		back_button.pressed.connect(_on_back_pressed)
 		print("✓ Connected back_button.pressed")
+	
+	if not friends_button.pressed.is_connected(_on_friends_pressed):
+		friends_button.pressed.connect(_on_friends_pressed)
+		print("✓ Connected friends_button.pressed")
 	
 	if not room_list.item_clicked.is_connected(_on_room_selected):
 		room_list.item_clicked.connect(_on_room_selected)
@@ -465,6 +471,16 @@ func _on_back_pressed() -> void:
 func _exit_tree() -> void:
 	"""Clean up when leaving the scene"""
 	NetworkController.stop_server_discovery()
+
+func _on_friends_pressed() -> void:
+	"""Open friends panel"""
+	print("Friends button pressed")
+	if friends_panel_container:
+		friends_panel_container.visible = !friends_panel_container.visible
+		if friends_panel_container.visible:
+			print("✓ Friends panel opened")
+		else:
+			print("✓ Friends panel closed")
 
 func _on_start_pressed() -> void:
 	"""Start the game (server only)"""

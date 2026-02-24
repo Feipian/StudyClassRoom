@@ -369,3 +369,249 @@ func print_user_info(username: String) -> void:
 	print("🌟 Perfect Focus: ", stats["perfect_focus_sessions"])
 	print("🏆 Rank: #", stats["rank"])
 	print("=".repeat(30))
+
+# --- FRIEND SYSTEM ---
+
+## Add friend to user's friend list
+func add_friend(username: String, friend_username: String) -> bool:
+	"""Add a friend to user's friend list"""
+	username = username.to_lower().strip_edges()
+	friend_username = friend_username.to_lower().strip_edges()
+	
+	# Validation
+	if not users.has(username):
+		print("ERROR: User '", username, "' not found!")
+		return false
+	
+	if not users.has(friend_username):
+		print("ERROR: Friend '", friend_username, "' not found!")
+		return false
+	
+	if username == friend_username:
+		print("ERROR: Cannot add yourself as a friend!")
+		return false
+	
+	# Initialize friends list if not exists
+	if not users[username].has("friends"):
+		users[username]["friends"] = []
+	
+	# Check if already friends
+	if friend_username in users[username]["friends"]:
+		print("Already friends with '", friend_username, "'")
+		return false
+	
+	# Add friend
+	users[username]["friends"].append(friend_username)
+	save_user(username)
+	print("✓ Added '", friend_username, "' as friend to '", username, "'")
+	return true
+
+## Remove friend from user's friend list
+func remove_friend(username: String, friend_username: String) -> bool:
+	"""Remove a friend from user's friend list"""
+	username = username.to_lower().strip_edges()
+	friend_username = friend_username.to_lower().strip_edges()
+	
+	if not users.has(username):
+		print("ERROR: User '", username, "' not found!")
+		return false
+	
+	if not users[username].has("friends"):
+		return false
+	
+	if friend_username not in users[username]["friends"]:
+		print("ERROR: '", friend_username, "' is not in friend list")
+		return false
+	
+	# Remove friend
+	users[username]["friends"].erase(friend_username)
+	save_user(username)
+	print("✓ Removed '", friend_username, "' from friend list")
+	return true
+
+## Get user's friend list
+func get_friends(username: String) -> Array:
+	"""Get all friends of a user"""
+	username = username.to_lower().strip_edges()
+	
+	if not users.has(username):
+		print("ERROR: User '", username, "' not found!")
+		return []
+	
+	if not users[username].has("friends"):
+		return []
+	
+	return users[username]["friends"].duplicate()
+
+## Get friend count
+func get_friend_count(username: String) -> int:
+	"""Get number of friends a user has"""
+	username = username.to_lower().strip_edges()
+	
+	if not users.has(username):
+		return 0
+	
+	if not users[username].has("friends"):
+		return 0
+	
+	return users[username]["friends"].size()
+
+## Check if two users are friends
+func are_friends(username1: String, username2: String) -> bool:
+	"""Check if two users are friends"""
+	username1 = username1.to_lower().strip_edges()
+	username2 = username2.to_lower().strip_edges()
+	
+	var friends = get_friends(username1)
+	return username2 in friends
+
+## Get friends with stats
+func get_friends_with_stats(username: String) -> Array:
+	"""Get all friends with their stats"""
+	username = username.to_lower().strip_edges()
+	var friends = get_friends(username)
+	var friends_with_stats = []
+	
+	for friend in friends:
+		var stats = get_user_stats(friend)
+		if not stats.is_empty():
+			friends_with_stats.append(stats)
+	
+	# Sort by points descending
+	friends_with_stats.sort_custom(func(a, b): return a["total_points"] > b["total_points"])
+	return friends_with_stats
+
+## Search for users
+func search_users(search_query: String) -> Array:
+	"""Search for users by username (partial match)"""
+	search_query = search_query.to_lower().strip_edges()
+	var results = []
+	
+	for username in users:
+		if search_query in username:
+			results.append({
+				"username": username,
+				"points": users[username]["points"],
+				"sessions": users[username]["sessions"]
+			})
+	
+	# Sort by points descending
+	results.sort_custom(func(a, b): return a["points"] > b["points"])
+	return results
+
+## Get friend requests (if implementing request system)
+func get_friend_requests(username: String) -> Array:
+	"""Get pending friend requests for a user"""
+	username = username.to_lower().strip_edges()
+	
+	if not users.has(username):
+		return []
+	
+	if not users[username].has("friend_requests"):
+		return []
+	
+	return users[username]["friend_requests"].duplicate()
+
+## Send friend request
+func send_friend_request(from_user: String, to_user: String) -> bool:
+	"""Send a friend request from one user to another"""
+	from_user = from_user.to_lower().strip_edges()
+	to_user = to_user.to_lower().strip_edges()
+	
+	if not users.has(from_user):
+		print("ERROR: User '", from_user, "' not found!")
+		return false
+	
+	if not users.has(to_user):
+		print("ERROR: User '", to_user, "' not found!")
+		return false
+	
+	if from_user == to_user:
+		print("ERROR: Cannot send friend request to yourself!")
+		return false
+	
+	# Check if already friends
+	if are_friends(from_user, to_user):
+		print("Already friends with '", to_user, "'")
+		return false
+	
+	# Initialize friend requests if not exists
+	if not users[to_user].has("friend_requests"):
+		users[to_user]["friend_requests"] = []
+	
+	# Check if request already sent
+	if from_user in users[to_user]["friend_requests"]:
+		print("Friend request already sent to '", to_user, "'")
+		return false
+	
+	# Send request
+	users[to_user]["friend_requests"].append(from_user)
+	save_user(to_user)
+	print("✓ Friend request sent from '", from_user, "' to '", to_user, "'")
+	return true
+
+## Accept friend request
+func accept_friend_request(username: String, from_user: String) -> bool:
+	"""Accept a friend request"""
+	username = username.to_lower().strip_edges()
+	from_user = from_user.to_lower().strip_edges()
+	
+	if not users.has(username):
+		print("ERROR: User '", username, "' not found!")
+		return false
+	
+	if not users[username].has("friend_requests"):
+		return false
+	
+	if from_user not in users[username]["friend_requests"]:
+		print("ERROR: No friend request from '", from_user, "'")
+		return false
+	
+	# Remove from requests
+	users[username]["friend_requests"].erase(from_user)
+	save_user(username)
+	
+	# Add as friend (both directions)
+	add_friend(username, from_user)
+	add_friend(from_user, username)
+	
+	print("✓ Friend request from '", from_user, "' accepted!")
+	return true
+
+## Decline friend request
+func decline_friend_request(username: String, from_user: String) -> bool:
+	"""Decline a friend request"""
+	username = username.to_lower().strip_edges()
+	from_user = from_user.to_lower().strip_edges()
+	
+	if not users.has(username):
+		return false
+	
+	if not users[username].has("friend_requests"):
+		return false
+	
+	if from_user not in users[username]["friend_requests"]:
+		return false
+	
+	# Remove from requests
+	users[username]["friend_requests"].erase(from_user)
+	save_user(username)
+	
+	print("✓ Friend request from '", from_user, "' declined")
+	return true
+
+## Print friends list
+func print_friends_list(username: String) -> void:
+	"""Print user's friends list to console"""
+	username = username.to_lower().strip_edges()
+	var friends = get_friends_with_stats(username)
+	
+	if friends.is_empty():
+		print("No friends yet!")
+		return
+	
+	print("\n=== Friends of ", username, " (", friends.size(), ") ===")
+	for i in range(friends.size()):
+		var friend = friends[i]
+		print(str(i + 1), ". ", friend["username"], " - ⭐ ", friend["total_points"], " points")
+	print("=".repeat(30))
