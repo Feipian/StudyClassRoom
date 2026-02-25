@@ -32,7 +32,7 @@ func _ready() -> void:
 	if not chat_manager:
 		print("Creating ChatManager...")
 		chat_manager = Node.new()
-		chat_manager.set_script(load("res://ChatManager.gd"))
+		chat_manager.set_script(load("res://core/ChatManager.gd"))
 		chat_manager.name = "ChatManager"
 		get_tree().root.add_child(chat_manager)
 	else:

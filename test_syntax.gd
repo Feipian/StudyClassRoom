@@ -4,7 +4,7 @@ extends Node
 func _ready():
 	print("Testing NetworkController.gd syntax...")
 	# Try to load the script
-	var script = load("res://NetworkController.gd")
+	var script = load("res://core/NetworkController.gd")
 	if script:
 		print("✓ NetworkController.gd loaded successfully")
 	else:

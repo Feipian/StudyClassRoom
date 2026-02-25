@@ -18,7 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 SoundManager="*res://soundManager.gd"
-NetworkController="*res://NetworkController.gd"
+NetworkController="*res://core/NetworkController.gd"
 
 [display]
 

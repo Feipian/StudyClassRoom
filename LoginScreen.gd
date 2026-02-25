@@ -49,7 +49,7 @@ func _initialize_user_system() -> void:
 	
 	if user_system == null:
 		print("UserSystem not found in root, creating new instance...")
-		user_system = load("res://UserSystem.gd").new()
+		user_system = load("res://core/UserSystem.gd").new()
 		if user_system:
 			get_tree().root.add_child(user_system)
 			print("✓ UserSystem created and added to root")
