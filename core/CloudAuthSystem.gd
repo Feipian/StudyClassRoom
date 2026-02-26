@@ -33,7 +33,7 @@ func _ready() -> void:
 func register_user(username: String, password: String, email: String = "") -> void:
 	print("📝 Registering user: ", username)
 	
-	var url = BACKEND_URL + "/v1/auth/register"
+	var url = BACKEND_URL + "/auth/register"
 	var request_data = {
 		"username": username,
 		"password": password,
@@ -52,12 +52,17 @@ func _on_register_complete(_result: int, response_code: int, _headers: PackedStr
 			auth_failed.emit("Failed to parse registration response")
 			return
 		
-		var user_data = parsed.get("data", {})
+		# Backend returns "user" not "data"
+		var user_data = parsed.get("user", {})
+		if user_data.is_empty():
+			user_data = parsed.get("data", {})  # Fallback for compatibility
+		
 		print("✅ Registration successful! User ID: ", user_data.get("id", "unknown"))
 		auth_success.emit("", user_data)
 	else:
 		var parsed = _parse_json(response_text)
-		var error_msg = parsed.get("message", "Registration failed") if parsed else response_text
+		# Backend returns "error" field for failures
+		var error_msg = parsed.get("error", parsed.get("message", "Registration failed")) if parsed else response_text
 		print("❌ Registration failed: ", error_msg)
 		auth_failed.emit(str(error_msg))
 
@@ -66,7 +71,7 @@ func _on_register_complete(_result: int, response_code: int, _headers: PackedStr
 func login_user(username: String, password: String) -> void:
 	print("🔐 Logging in: ", username)
 	
-	var url = BACKEND_URL + "/v1/auth/login"
+	var url = BACKEND_URL + "/auth/login"
 	var request_data = {
 		"username": username,
 		"password": password
@@ -84,10 +89,10 @@ func _on_login_complete(_result: int, response_code: int, _headers: PackedString
 			auth_failed.emit("Failed to parse login response")
 			return
 		
-		var data = parsed.get("data", {})
-		auth_token = data.get("token", "")
+		# Backend returns token and user directly, not wrapped in "data"
+		auth_token = parsed.get("token", "")
+		var user_data = parsed.get("user", {})
 		
-		var user_data = data.get("user", {})
 		current_user_id = user_data.get("id", "")
 		current_username = user_data.get("username", "")
 		current_user_data = user_data
@@ -100,7 +105,8 @@ func _on_login_complete(_result: int, response_code: int, _headers: PackedString
 		auth_success.emit(auth_token, user_data)
 	else:
 		var parsed = _parse_json(response_text)
-		var error_msg = parsed.get("message", "Login failed") if parsed else response_text
+		# Backend returns "error" field for failures
+		var error_msg = parsed.get("error", parsed.get("message", "Login failed")) if parsed else response_text
 		print("❌ Login failed: ", error_msg)
 		auth_failed.emit(str(error_msg))
 
