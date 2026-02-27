@@ -17,8 +17,9 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+BackendLauncher="*res://scripts/managers/BackendLauncher.gd"
 SoundManager="*res://soundManager.gd"
-NetworkController="*res://core/NetworkController.gd"
+NetworkController="*res://scripts/systems/NetworkController.gd"
 
 [display]
 

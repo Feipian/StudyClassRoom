@@ -1,0 +1,30 @@
+# Binaries
+classroom-server
+classroom-server.exe
+*.exe
+*.dll
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Build artifacts
+dist/
+build/
+
+# Logs
+*.log
+
+# Dependencies
+vendor/

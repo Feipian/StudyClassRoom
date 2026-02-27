@@ -1,0 +1,170 @@
+[gd_scene load_steps=8 format=3 uid="uid://dvqolx36s2ypm"]
+
+[ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://study_scene.gd" id="1_e6uks"]
+[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_3r2ow"]
+[ext_resource type="Script" uid="uid://bujcnlsl3w54s" path="res://StudyScene/desk_area.gd" id="3_o8qqy"]
+[ext_resource type="Script" uid="uid://by6hrvh1ylwad" path="res://study_logic.gd" id="4_1k1js"]
+[ext_resource type="Script" uid="uid://u845huvsfgud" path="res://StudyScene/ChatUI.gd" id="5_chatui"]
+[ext_resource type="PackedScene" uid="uid://cjbhojuk7fd3i" path="res://AnnotationPopup.tscn" id="6_annotation"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wg6uv"]
+size = Vector2(72.5, 59.5)
+
+[node name="StudyScene" type="Node2D"]
+script = ExtResource("1_e6uks")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+script = ExtResource("5_chatui")
+
+[node name="Background" type="TextureRect" parent="CanvasLayer"]
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="TimerLabel" type="Label" parent="CanvasLayer"]
+offset_left = 102.0
+offset_top = 9.0
+offset_right = 178.0
+offset_bottom = 46.0
+theme_override_fonts/font = ExtResource("2_3r2ow")
+theme_override_font_sizes/font_size = 22
+text = "25:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FocusLabel" type="Label" parent="CanvasLayer"]
+offset_left = 39.0
+offset_top = 17.0
+offset_right = 89.0
+offset_bottom = 32.0
+theme_override_font_sizes/font_size = 8
+text = "Focus (min)"
+
+[node name="StudyTimeSpinBox" type="SpinBox" parent="CanvasLayer"]
+offset_left = 195.0
+offset_top = 20.0
+offset_right = 282.0
+offset_bottom = 51.0
+scale = Vector2(0.5, 0.5)
+min_value = 1.0
+max_value = 180.0
+value = 25.0
+
+[node name="RewardLabel" type="Label" parent="CanvasLayer"]
+offset_left = 261.0
+offset_top = 21.0
+offset_right = 297.0
+offset_bottom = 35.0
+theme_override_font_sizes/font_size = 10
+text = "Stars: 0"
+
+[node name="ChatToggleButton" type="Button" parent="CanvasLayer"]
+unique_name_in_owner = true
+z_index = 100
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -70.0
+offset_top = -335.0
+offset_right = -30.0
+offset_bottom = -295.0
+tooltip_text = "Toggle chat visibility"
+theme_override_font_sizes/font_size = 20
+text = "💬"
+
+[node name="ExitStudyButton" type="Button" parent="CanvasLayer"]
+unique_name_in_owner = true
+z_index = 100
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -120.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = 50.0
+tooltip_text = "Exit study and return to lobby"
+theme_override_font_sizes/font_size = 16
+text = "Exit Study"
+
+[node name="ChatPanel" type="PanelContainer" parent="CanvasLayer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(350, 280)
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 0.35
+anchor_bottom = 1.0
+offset_top = -280.0
+mouse_filter = 1
+
+[node name="ChatContainer" type="VBoxContainer" parent="CanvasLayer/ChatPanel"]
+custom_minimum_size = Vector2(350, 280)
+layout_mode = 2
+
+[node name="ChatLabel" type="Label" parent="CanvasLayer/ChatPanel/ChatContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Chat"
+
+[node name="ChatLog" type="ScrollContainer" parent="CanvasLayer/ChatPanel/ChatContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ChatMessages" type="VBoxContainer" parent="CanvasLayer/ChatPanel/ChatContainer/ChatLog"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InputContainer" type="HBoxContainer" parent="CanvasLayer/ChatPanel/ChatContainer"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+
+[node name="ChatInput" type="LineEdit" parent="CanvasLayer/ChatPanel/ChatContainer/InputContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Type message..."
+
+[node name="SendButton" type="Button" parent="CanvasLayer/ChatPanel/ChatContainer/InputContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "Send"
+
+[node name="AnnotationPopup" parent="CanvasLayer" instance=ExtResource("6_annotation")]
+anchors_preset = 0
+anchor_right = 0.0
+anchor_bottom = 0.0
+grow_horizontal = 1
+grow_vertical = 1
+
+[node name="DeskArea" type="Area2D" parent="."]
+position = Vector2(-121, -483)
+script = ExtResource("3_o8qqy")
+
+[node name="ColorRect" type="ColorRect" parent="DeskArea"]
+offset_left = 154.0
+offset_top = 547.0
+offset_right = 225.0
+offset_bottom = 607.0
+mouse_filter = 2
+
+[node name="DeskAreaCollisionShape2D" type="CollisionShape2D" parent="DeskArea"]
+position = Vector2(189, 577)
+shape = SubResource("RectangleShape2D_wg6uv")
+
+[node name="StudyLogic" type="Node" parent="."]
+script = ExtResource("4_1k1js")
+
+[node name="Players" type="Node2D" parent="."]
+
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="Players"]
+_spawnable_scenes = PackedStringArray("uid://xcwvbegu0o30")
+spawn_path = NodePath(".")
+
+[connection signal="value_changed" from="CanvasLayer/StudyTimeSpinBox" to="StudyLogic" method="_on_study_time_spin_box_value_changed"]
+[connection signal="pressed" from="CanvasLayer/ExitStudyButton" to="StudyLogic" method="_on_exit_study_pressed"]
+[connection signal="input_event" from="DeskArea" to="DeskArea" method="_on_input_event"]

@@ -1,0 +1,159 @@
+[gd_scene load_steps=4 format=3 uid="uid://cyi31sgwo4opo"]
+
+[ext_resource type="Script" uid="uid://df2nwuauhf3l8" path="res://main_menu.gd" id="1_06t4h"]
+[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_7vrkn"]
+[ext_resource type="Texture2D" uid="uid://dbfkv4yt41ue7" path="res://asset/ChatGPT Image Jan 24, 2026, 04_01_36 PM.png" id="2_fu7sn"]
+
+[node name="Main Menu" type="Node2D"]
+script = ExtResource("1_06t4h")
+
+[node name="Background" type="Sprite2D" parent="."]
+position = Vector2(640, 360)
+scale = Vector2(0.776, 0.694)
+texture = ExtResource("2_fu7sn")
+region_enabled = true
+region_rect = Rect2(0, 0, 1536, 1024)
+
+[node name="ColorRect" type="ColorRect" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+color = Color(0, 0, 0, 0.698039)
+
+[node name="Button Manager" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Label" type="Label" parent="."]
+offset_left = 100.0
+offset_top = 50.0
+offset_right = 1180.0
+offset_bottom = 150.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_outline_size = 20
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 80
+text = "Start Study and Share!!"
+horizontal_alignment = 1
+
+[node name="CenterContainer4" type="CenterContainer" parent="."]
+offset_left = 300.0
+offset_top = 200.0
+offset_right = 580.0
+offset_bottom = 300.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer4"]
+custom_minimum_size = Vector2(120, 100)
+layout_mode = 2
+
+[node name="Selecter_LaunchServer" type="Label" parent="CenterContainer4/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 80
+text = ">"
+
+[node name="OptionName_Start" type="Label" parent="CenterContainer4/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 60
+text = "Launch Server"
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+offset_left = 300.0
+offset_top = 320.0
+offset_right = 580.0
+offset_bottom = 420.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(120, 100)
+layout_mode = 2
+
+[node name="Selecter_Start" type="Label" parent="CenterContainer/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 80
+text = ">"
+
+[node name="OptionName_Start" type="Label" parent="CenterContainer/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 60
+text = "Start (Join Game)"
+
+[node name="CenterContainer2" type="CenterContainer" parent="."]
+offset_left = 250.0
+offset_top = 430.0
+offset_right = 630.0
+offset_bottom = 530.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer2"]
+custom_minimum_size = Vector2(120, 100)
+layout_mode = 2
+
+[node name="Selecter_Options" type="Label" parent="CenterContainer2/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 80
+text = ">"
+
+[node name="OptionName_Options" type="Label" parent="CenterContainer2/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 60
+text = "Options"
+
+[node name="StatusLabel" type="Label" parent="."]
+offset_left = 100.0
+offset_top = 600.0
+offset_right = 1180.0
+offset_bottom = 650.0
+theme_override_font_sizes/font_size = 48
+text = "Server status will appear here."
+horizontal_alignment = 1
+
+[node name="CenterContainer3" type="CenterContainer" parent="."]
+offset_left = 300.0
+offset_top = 540.0
+offset_right = 580.0
+offset_bottom = 640.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer3"]
+custom_minimum_size = Vector2(120, 100)
+layout_mode = 2
+
+[node name="Selecter_Exit" type="Label" parent="CenterContainer3/HBoxContainer"]
+layout_mode = 2
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_fonts/font = ExtResource("2_7vrkn")
+theme_override_font_sizes/font_size = 80
+text = ">"
+
+[node name="OptionName_Exit" type="Label" parent="CenterContainer3/HBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 9
+theme_override_constants/shadow_offset_y = 8
+theme_override_constants/shadow_outline_size = 9
+theme_override_font_sizes/font_size = 60
+text = "Exit"

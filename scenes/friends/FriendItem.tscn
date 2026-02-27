@@ -1,0 +1,37 @@
+[gd_scene load_steps=3 format=3 uid="uid://b4wnib01fvlj"]
+
+[ext_resource type="Script" path="res://FriendItem.gd" id="1_item"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
+bg_color = Color(0.2, 0.2, 0.2, 1)
+border_color = Color(0.4, 0.4, 0.4, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+
+[node name="FriendItem" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 50)
+theme_override_styles/panel = SubResource("StyleBoxFlat_bg")
+script = ExtResource("1_item")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="UsernameLabel" type="Label" parent="HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Username"
+
+[node name="PointsLabel" type="Label" parent="HBoxContainer"]
+layout_mode = 2
+text = "⭐ 0 points"
+
+[node name="SessionsLabel" type="Label" parent="HBoxContainer"]
+layout_mode = 2
+text = "📚 0 sessions"
+
+[node name="RemoveButton" type="Button" parent="HBoxContainer"]
+layout_mode = 2
+text = "✗ Remove"

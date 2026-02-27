@@ -7,6 +7,7 @@ extends Node
 const BACKEND_URL = "http://localhost:8080/api"
 
 # Signals for UI feedback
+signal system_ready  # New signal to indicate CloudAuthSystem is initialized
 signal auth_success(token: String, user_data: Dictionary)
 signal auth_failed(error: String)
 signal stats_updated(user_data: Dictionary)
@@ -21,10 +22,16 @@ var current_user_data: Dictionary = {}
 
 # ============ PRIVATE VARIABLES ============
 # Tracking for concurrent requests (optional optimization)
+var is_ready: bool = false  # Flag to track initialization status
 
 
 func _ready() -> void:
 	print("☁️ CloudAuthSystem initialized - Backend: ", BACKEND_URL)
+	# Emit signal after one frame to ensure proper initialization
+	await get_tree().process_frame
+	is_ready = true  # Set flag FIRST
+	system_ready.emit()
+	print("✓ CloudAuthSystem is ready!")
 
 
 # ============ AUTHENTICATION METHODS ============

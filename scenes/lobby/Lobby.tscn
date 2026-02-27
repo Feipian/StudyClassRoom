@@ -1,0 +1,136 @@
+[gd_scene load_steps=3 format=3 uid="uid://cobfb7h8yuvvb"]
+
+[ext_resource type="Script" uid="uid://c2wwoskjuyv8x" path="res://lobby_ui.gd" id="1_abcde"]
+[ext_resource type="PackedScene" uid="uid://d0ifjp7q6ir61" path="res://FriendsPanel.tscn" id="2_friends"]
+
+[node name="Lobby" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_abcde")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="StatusLabel" type="Label" parent="VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Loading..."
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="VBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+
+[node name="RoomList" type="ItemList" parent="VBox"]
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ButtonContainer" type="HBoxContainer" parent="VBox"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RefreshButton" type="Button" parent="VBox/ButtonContainer"]
+custom_minimum_size = Vector2(150, 45)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Refresh"
+
+[node name="JoinButton" type="Button" parent="VBox/ButtonContainer"]
+custom_minimum_size = Vector2(150, 45)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Join"
+
+[node name="BackButton" type="Button" parent="VBox/ButtonContainer"]
+custom_minimum_size = Vector2(150, 45)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Return to Main Menu"
+text = "Back"
+
+[node name="FriendsButton" type="Button" parent="VBox/ButtonContainer"]
+custom_minimum_size = Vector2(150, 45)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "👥 Friends"
+
+[node name="ManualIPContainer" type="HBoxContainer" parent="VBox"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="IPLabel" type="Label" parent="VBox/ManualIPContainer"]
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+text = "Manual IP:"
+vertical_alignment = 1
+
+[node name="IPInput" type="LineEdit" parent="VBox/ManualIPContainer"]
+custom_minimum_size = Vector2(250, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "127.0.0.1"
+
+[node name="JoinIPButton" type="Button" parent="VBox/ManualIPContainer"]
+custom_minimum_size = Vector2(150, 60)
+layout_mode = 2
+text = "Join by IP"
+
+[node name="PortContainer" type="HBoxContainer" parent="VBox"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PortLabel" type="Label" parent="VBox/PortContainer"]
+custom_minimum_size = Vector2(120, 60)
+layout_mode = 2
+text = "Port:"
+vertical_alignment = 1
+
+[node name="PortInput" type="LineEdit" parent="VBox/PortContainer"]
+custom_minimum_size = Vector2(250, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "7000"
+
+[node name="PortInfo" type="Label" parent="VBox/PortContainer"]
+custom_minimum_size = Vector2(150, 60)
+layout_mode = 2
+text = "(default: 7000)"
+vertical_alignment = 1
+
+[node name="StartButton" type="Button" parent="VBox"]
+custom_minimum_size = Vector2(300, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Start Game"
+
+[node name="FriendsPanelContainer" type="CenterContainer" parent="."]
+visible = false
+z_index = 100
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="FriendsPanel" parent="FriendsPanelContainer" instance=ExtResource("2_friends")]
+layout_mode = 2

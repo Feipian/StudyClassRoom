@@ -14,6 +14,9 @@ var cloud_auth: Node = null
 # Current user
 var current_user = ""
 
+# Initialization state
+var is_cloud_auth_ready: bool = false
+
 # DEBUG: Auto-login credentials (set to empty strings to disable)
 const DEBUG_AUTO_LOGIN_USERNAME = ""  # Change this to auto-login
 const DEBUG_AUTO_LOGIN_PASSWORD = ""  # Change this to auto-login
@@ -30,7 +33,19 @@ func _ready() -> void:
 	username_input.text_submitted.connect(_on_username_submitted)
 	password_input.text_submitted.connect(_on_password_submitted)
 	
-	# Initialize CloudAuthSystem (now async)
+	# Wait for Docker backend to be ready
+	print("📡 Waiting for Docker backend...")
+	show_error("Waiting for backend...")
+	
+	if not await BackendLauncher.wait_for_backend():
+		print("❌ Backend failed to start")
+		show_error("Backend server failed to start. Please check: docker-compose logs")
+		return
+	
+	print("✅ Backend is ready!")
+	show_error("")
+	
+	# Now initialize CloudAuthSystem
 	await _initialize_cloud_auth()
 	
 	# DEBUG: Try auto-login if credentials are set
@@ -43,30 +58,57 @@ func _ready() -> void:
 
 func _initialize_cloud_auth() -> void:
 	"""Initialize CloudAuthSystem - handles backend communication"""
+	print("⏳ Waiting for CloudAuthSystem to initialize...")
+	
 	cloud_auth = get_node_or_null("/root/CloudAuthSystem")
 	
 	if cloud_auth == null:
-		print("CloudAuthSystem not found in root, creating new instance...")
-		cloud_auth = load("res://core/CloudAuthSystem.gd").new()
-		if cloud_auth:
-			# Use call_deferred to add child after parent setup is complete
-			get_tree().root.add_child.call_deferred(cloud_auth)
-			print("✓ CloudAuthSystem created and will be added to root")
+		print("CloudAuthSystem not found in root, creating from scene...")
+		var cloud_auth_scene = load("res://core/CloudAuthSystem.tscn")
+		if cloud_auth_scene:
+			cloud_auth = cloud_auth_scene.instantiate()
+			get_tree().root.add_child(cloud_auth)
+			print("✓ CloudAuthSystem scene instantiated and added to root")
 		else:
-			print("ERROR: Could not load CloudAuthSystem!")
-			show_error("System error: CloudAuthSystem not available")
+			print("ERROR: Could not load CloudAuthSystem scene!")
+			show_error("System error: CloudAuthSystem scene not available")
+			is_cloud_auth_ready = false
 			return
 	else:
 		print("✓ Found existing CloudAuthSystem")
 	
-	# Connect to auth signals - defer this too to ensure CloudAuthSystem is ready
+	# Wait for CloudAuthSystem to be ready (check is_ready flag)
 	if cloud_auth:
-		# Wait for the next frame to ensure the node is added
-		await get_tree().process_frame
-		if cloud_auth.has_signal("auth_success"):
-			cloud_auth.auth_success.connect(_on_auth_success)
-		if cloud_auth.has_signal("auth_failed"):
-			cloud_auth.auth_failed.connect(_on_auth_failed)
+		var timeout = 5.0
+		var elapsed = 0.0
+		var system_initialized = false
+		
+		# Wait for is_ready flag to become true
+		while elapsed < timeout:
+			# Check if CloudAuthSystem has is_ready flag and it's true
+			if cloud_auth.get("is_ready") == true:
+				system_initialized = true
+				break
+			
+			await get_tree().process_frame
+			elapsed += get_process_delta_time()
+		
+		if system_initialized:
+			print("✓ CloudAuthSystem ready!")
+			is_cloud_auth_ready = true
+			
+			# Connect to auth signals
+			if cloud_auth.has_signal("auth_success"):
+				cloud_auth.auth_success.connect(_on_auth_success)
+			if cloud_auth.has_signal("auth_failed"):
+				cloud_auth.auth_failed.connect(_on_auth_failed)
+		else:
+			print("ERROR: CloudAuthSystem failed to initialize after %.1f seconds" % timeout)
+			print("DEBUG: is_ready = %s" % cloud_auth.get("is_ready"))
+			is_cloud_auth_ready = false
+	else:
+		print("ERROR: cloud_auth is null")
+
 
 func _on_username_submitted(_new_text: String) -> void:
 	"""Focus to password field when username submitted"""
@@ -78,9 +120,32 @@ func _on_password_submitted(_new_text: String) -> void:
 
 func _on_login_pressed() -> void:
 	"""Handle login button press"""
+	# Wait for CloudAuthSystem to be ready
+	if not is_cloud_auth_ready:
+		print("⏳ Waiting for CloudAuthSystem to initialize...")
+		show_error("Initializing authentication system...")
+		
+		# Wait up to 5 seconds for initialization
+		var wait_time = 0.0
+		while not is_cloud_auth_ready and wait_time < 5.0:
+			await get_tree().create_timer(0.1).timeout
+			wait_time += 0.1
+		
+		if not is_cloud_auth_ready:
+			show_error("CloudAuthSystem not initialized!")
+			print("ERROR: CloudAuthSystem failed to initialize after 5 seconds")
+			return
+	
+	# Double-check cloud_auth is not null
 	if not cloud_auth:
-		show_error("CloudAuthSystem not initialized!")
-		return
+		print("ERROR: cloud_auth is null in _on_login_pressed()")
+		# Try one more time to find it
+		cloud_auth = get_node_or_null("/root/CloudAuthSystem")
+		if not cloud_auth:
+			show_error("CloudAuthSystem not found!")
+			return
+		else:
+			print("⚠️ CloudAuthSystem was null but found in tree now")
 	
 	var username = username_input.text.strip_edges()
 	var password = password_input.text
@@ -115,8 +180,24 @@ func _on_login_pressed() -> void:
 
 func _on_register_pressed() -> void:
 	"""Handle register button press"""
+	# Wait for CloudAuthSystem to be ready
+	if not is_cloud_auth_ready:
+		print("⏳ Waiting for CloudAuthSystem to initialize...")
+		show_error("Initializing authentication system...")
+		
+		# Wait up to 5 seconds for initialization
+		var wait_time = 0.0
+		while not is_cloud_auth_ready and wait_time < 5.0:
+			await get_tree().create_timer(0.1).timeout
+			wait_time += 0.1
+		
+		if not is_cloud_auth_ready:
+			show_error("CloudAuthSystem not initialized!")
+			print("ERROR: CloudAuthSystem failed to initialize after 5 seconds")
+			return
+	
 	if not cloud_auth:
-		show_error("CloudAuthSystem not initialized!")
+		show_error("CloudAuthSystem not available!")
 		return
 	
 	var username = username_input.text.strip_edges()
