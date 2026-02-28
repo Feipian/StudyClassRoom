@@ -4,7 +4,7 @@ extends Node
 ## Handles all HTTP requests to your Go backend API
 
 # ============ CONFIGURATION ============
-const BACKEND_URL = "http://localhost:8080/api"
+const BACKEND_URL = "http://localhost:8080/api/v1"
 
 # Signals for UI feedback
 signal system_ready  # New signal to indicate CloudAuthSystem is initialized
@@ -125,7 +125,7 @@ func verify_token() -> void:
 		return
 	
 	print("🔑 Verifying token...")
-	var url = BACKEND_URL + "/v1/auth/verify"
+	var url = BACKEND_URL + "/auth/verify"
 	_make_request(url, HTTPClient.METHOD_GET, {}, "_on_verify_complete", true)
 
 
@@ -151,7 +151,7 @@ func get_current_user() -> void:
 		return
 	
 	print("👤 Loading current user profile...")
-	var url = BACKEND_URL + "/v1/users/me"
+	var url = BACKEND_URL + "/users/me"
 	_make_request(url, HTTPClient.METHOD_GET, {}, "_on_user_loaded", true)
 
 
@@ -178,7 +178,7 @@ func _on_user_loaded(_result: int, response_code: int, _headers: PackedStringArr
 ## Get any user by ID (public profile)
 func get_user_by_id(user_id: String) -> void:
 	print("👤 Loading user profile: ", user_id)
-	var url = BACKEND_URL + "/v1/users/" + user_id
+	var url = BACKEND_URL + "/users/" + user_id
 	_make_request(url, HTTPClient.METHOD_GET, {}, "_on_user_loaded", false)
 
 
@@ -194,7 +194,7 @@ func update_user_stats(points_gained: int, sessions_completed: int, study_streak
 	print("   Points: +", points_gained)
 	print("   Sessions: +", sessions_completed)
 	
-	var url = BACKEND_URL + "/v1/users/" + current_user_id + "/stats"
+	var url = BACKEND_URL + "/users/" + current_user_id + "/stats"
 	var request_data = {
 		"points": points_gained,
 		"sessions": sessions_completed,
@@ -230,7 +230,7 @@ func _on_stats_updated(_result: int, response_code: int, _headers: PackedStringA
 ## Fetch top users leaderboard
 func get_leaderboard(limit: int = 10, offset: int = 0) -> void:
 	print("🏆 Loading leaderboard (top ", limit, ")...")
-	var url = BACKEND_URL + "/v1/leaderboard?limit=" + str(limit) + "&offset=" + str(offset)
+	var url = BACKEND_URL + "/leaderboard?limit=" + str(limit) + "&offset=" + str(offset)
 	_make_request(url, HTTPClient.METHOD_GET, {}, "_on_leaderboard_loaded", false)
 
 

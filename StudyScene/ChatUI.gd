@@ -27,21 +27,29 @@ func _ready() -> void:
 		chat_toggle_button.pressed.connect(_on_chat_toggle_pressed)
 		print("✓ Connected chat toggle button")
 	
-	# Find or create ChatManager
+	# Find or create ChatManager from scene
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
 	if not chat_manager:
-		print("Creating ChatManager...")
-		chat_manager = Node.new()
-		chat_manager.set_script(load("res://core/ChatManager.gd"))
-		chat_manager.name = "ChatManager"
-		get_tree().root.add_child(chat_manager)
+		print("Creating ChatManager from scene...")
+		var chat_manager_scene = load("res://core/ChatManager.tscn")
+		if chat_manager_scene:
+			chat_manager = chat_manager_scene.instantiate()
+			chat_manager.name = "ChatManager"
+			get_tree().root.add_child(chat_manager)
+			print("✓ ChatManager created from scene")
+		else:
+			print("❌ ERROR: Could not load ChatManager.tscn")
+			return
 	else:
 		print("✓ Found existing ChatManager")
 	
-	# Connect chat signals
-	if not chat_manager.message_received.is_connected(_on_message_received):
-		chat_manager.message_received.connect(_on_message_received)
-		print("✓ Connected to chat_manager.message_received")
+	# Connect chat signals (now ChatManager script is properly loaded)
+	if chat_manager and chat_manager.has_signal("message_received"):
+		if not chat_manager.message_received.is_connected(_on_message_received):
+			chat_manager.message_received.connect(_on_message_received)
+			print("✓ Connected to chat_manager.message_received")
+	else:
+		print("❌ ERROR: ChatManager does not have 'message_received' signal!")
 	
 	# Connect input signals
 	if send_button and not send_button.pressed.is_connected(_on_send_pressed):

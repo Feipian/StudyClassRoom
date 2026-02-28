@@ -55,9 +55,9 @@ func RegisterUser(db *gorm.DB) echo.HandlerFunc {
 		return c.JSON(http.StatusCreated, map[string]interface{}{
 			"message": "User registered successfully",
 			"user": map[string]interface{}{
-				"id":       user.ID,
-				"username": user.Username,
-				"email":    user.Email,
+				"id":         user.ID,
+				"username":   user.Username,
+				"email":      user.Email,
 				"created_at": user.CreatedAt,
 			},
 		})
@@ -280,13 +280,178 @@ func GetUserStats(db *gorm.DB) echo.HandlerFunc {
 		}
 
 		return c.JSON(http.StatusOK, map[string]interface{}{
-			"username":              user.Username,
-			"points":                user.Points,
-			"sessions":              user.Sessions,
-			"study_streak":          user.StudyStreak,
+			"username":               user.Username,
+			"points":                 user.Points,
+			"sessions":               user.Sessions,
+			"study_streak":           user.StudyStreak,
 			"perfect_focus_sessions": user.PerfectFocusSessions,
-			"joined_date":           user.JoinedDate,
-			"last_played":           user.LastPlayed,
+			"joined_date":            user.JoinedDate,
+			"last_played":            user.LastPlayed,
+		})
+	}
+}
+
+// GetAllUsers retrieves all users in the system
+func GetAllUsers(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get pagination parameters
+		limit := 100
+		offset := 0
+		if l := c.QueryParam("limit"); l != "" {
+			fmt.Sscanf(l, "%d", &limit)
+		}
+		if o := c.QueryParam("offset"); o != "" {
+			fmt.Sscanf(o, "%d", &offset)
+		}
+
+		var users []models.User
+		if result := db.Limit(limit).Offset(offset).Find(&users); result.Error != nil {
+			log.Printf("❌ Failed to fetch users: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch users"})
+		}
+
+		log.Printf("✅ Retrieved %d users", len(users))
+
+		// Return users as array
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"data":  users,
+			"total": len(users),
+		})
+	}
+}
+
+// GetUserFriends retrieves the current user's friends list
+func GetUserFriends(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token (middleware should set this)
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		currentUserID := userID.(string)
+
+		// For now, return empty array (friends system not fully implemented)
+		// TODO: Implement friends table and relationship
+		var friends []models.User
+
+		log.Printf("✅ Retrieved friends for user: %s", currentUserID)
+
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"data": friends,
+		})
+	}
+}
+
+// GetFriendRequests retrieves pending friend requests for the current user
+func GetFriendRequests(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		currentUserID := userID.(string)
+
+		// For now, return empty array (friends system not fully implemented)
+		// TODO: Implement friend_requests table
+		var requests []map[string]interface{}
+
+		log.Printf("✅ Retrieved friend requests for user: %s", currentUserID)
+
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"data": requests,
+		})
+	}
+}
+
+// SendFriendRequest sends a friend request from current user to recipient
+func SendFriendRequest(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		currentUserID := userID.(string)
+
+		var req map[string]string
+		if err := c.Bind(&req); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request"})
+		}
+
+		recipientID := req["recipient_id"]
+		if recipientID == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "recipient_id required"})
+		}
+
+		log.Printf("✅ Friend request sent from %s to %s", currentUserID, recipientID)
+
+		// TODO: Implement friend_requests table and logic
+		return c.JSON(http.StatusCreated, map[string]string{
+			"message": "Friend request sent",
+		})
+	}
+}
+
+// AcceptFriendRequest accepts a friend request
+func AcceptFriendRequest(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		requestID := c.Param("id")
+
+		log.Printf("✅ Friend request %s accepted", requestID)
+
+		// TODO: Implement friend request acceptance logic
+		return c.JSON(http.StatusOK, map[string]string{
+			"message": "Friend request accepted",
+		})
+	}
+}
+
+// DeclineFriendRequest declines a friend request
+func DeclineFriendRequest(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		requestID := c.Param("id")
+
+		log.Printf("✅ Friend request %s declined", requestID)
+
+		// TODO: Implement friend request decline logic
+		return c.JSON(http.StatusOK, map[string]string{
+			"message": "Friend request declined",
+		})
+	}
+}
+
+// RemoveFriend removes a friend from the current user's friend list
+func RemoveFriend(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT token
+		userID := c.Get("user_id")
+		if userID == nil {
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		friendID := c.Param("id")
+
+		log.Printf("✅ Friend %s removed", friendID)
+
+		// TODO: Implement friend removal logic
+		return c.JSON(http.StatusOK, map[string]string{
+			"message": "Friend removed",
 		})
 	}
 }

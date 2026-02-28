@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://c3y3cdghsx4wu"]
+[gd_scene load_steps=2 format=3 uid="uid://dppuhpttcbhja"]
 
-[ext_resource type="Script" path="res://scripts/systems/CloudAuthSystem.gd" id="1_abc123"]
+[ext_resource type="Script" uid="uid://duvtsdpwgci8n" path="res://scripts/systems/CloudAuthSystem.gd" id="1_abc123"]
 
 [node name="CloudAuthSystem" type="Node"]
 script = ExtResource("1_abc123")
