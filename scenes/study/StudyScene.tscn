@@ -74,6 +74,22 @@ tooltip_text = "Toggle chat visibility"
 theme_override_font_sizes/font_size = 20
 text = "💬"
 
+[node name="FriendToggleButton" type="Button" parent="CanvasLayer"]
+unique_name_in_owner = true
+z_index = 100
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0   # positioned to the left of chat toggle
+offset_top = -335.0
+offset_right = -80.0
+offset_bottom = -295.0
+tooltip_text = "Toggle friends panel"
+theme_override_font_sizes/font_size = 20
+text = "👥"
+
 [node name="ExitStudyButton" type="Button" parent="CanvasLayer"]
 unique_name_in_owner = true
 z_index = 100

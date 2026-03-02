@@ -7,9 +7,12 @@ extends CanvasLayer
 @onready var chat_log: ScrollContainer = %ChatLog
 @onready var chat_panel: PanelContainer = %ChatPanel
 @onready var chat_toggle_button: Button = %ChatToggleButton
+@onready var friend_toggle_button: Button = %FriendToggleButton  # new button reference
 
 var chat_manager: Node
 var chat_visible: bool = true
+var friends_panel: PanelContainer = null
+var friends_visible: bool = false
 
 func _ready() -> void:
 	print("=== ChatUI _ready() ===")
@@ -21,28 +24,51 @@ func _ready() -> void:
 	print("chat_log: ", chat_log)
 	print("chat_panel: ", chat_panel)
 	print("chat_toggle_button: ", chat_toggle_button)
+	print("friend_toggle_button: ", friend_toggle_button)
 	
-	# Connect toggle button
+	# fallback in case the % shortcut failed (scene may have been edited)
+	if not friend_toggle_button:
+		friend_toggle_button = get_node_or_null("/root/StudyScene/CanvasLayer/FriendToggleButton")
+		print("fallback found friend_toggle_button: ", friend_toggle_button)
+	
+	# Connect toggle buttons
 	if chat_toggle_button and not chat_toggle_button.pressed.is_connected(_on_chat_toggle_pressed):
 		chat_toggle_button.pressed.connect(_on_chat_toggle_pressed)
 		print("✓ Connected chat toggle button")
-	
+	if friend_toggle_button and not friend_toggle_button.pressed.is_connected(_on_friend_toggle_pressed):
+		friend_toggle_button.pressed.connect(_on_friend_toggle_pressed)
+		print("✓ Connected friend toggle button")
+
 	# Find or create ChatManager from scene
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
 	if not chat_manager:
 		print("Creating ChatManager from scene...")
 		var chat_manager_scene = load("res://core/ChatManager.tscn")
+		print("chat_manager_scene type=", typeof(chat_manager_scene), " value=", chat_manager_scene)
 		if chat_manager_scene:
 			chat_manager = chat_manager_scene.instantiate()
-			chat_manager.name = "ChatManager"
-			get_tree().root.add_child(chat_manager)
-			print("✓ ChatManager created from scene")
+			if chat_manager:
+				chat_manager.name = "ChatManager"
+				get_tree().root.add_child(chat_manager)
+				print("✓ ChatManager created from scene")
+			else:
+				print("❌ ERROR: chat_manager_scene.instantiate() returned null")
 		else:
 			print("❌ ERROR: Could not load ChatManager.tscn")
-			return
+			# fallback: try manual creation using script (less ideal but works)
+			var manual = Node.new()
+			manual.set_script(load("res://core/ChatManager.gd"))
+			if manual.get_script():
+				manual.name = "ChatManager"
+				get_tree().root.add_child(manual)
+				chat_manager = manual
+				print("✓ ChatManager manually created as fallback")
+			else:
+				print("❌ Fallback ChatManager script load failed too")
+		
 	else:
 		print("✓ Found existing ChatManager")
-	
+
 	# Connect chat signals (now ChatManager script is properly loaded)
 	if chat_manager and chat_manager.has_signal("message_received"):
 		if not chat_manager.message_received.is_connected(_on_message_received):
@@ -50,7 +76,7 @@ func _ready() -> void:
 			print("✓ Connected to chat_manager.message_received")
 	else:
 		print("❌ ERROR: ChatManager does not have 'message_received' signal!")
-	
+
 	# Connect input signals
 	if send_button and not send_button.pressed.is_connected(_on_send_pressed):
 		send_button.pressed.connect(_on_send_pressed)
@@ -59,7 +85,7 @@ func _ready() -> void:
 	if chat_input and not chat_input.text_submitted.is_connected(_on_input_submitted):
 		chat_input.text_submitted.connect(_on_input_submitted)
 		print("✓ Connected chat input")
-	
+
 	# Display chat history
 	if chat_manager:
 		print("Loading chat history...")
@@ -67,8 +93,65 @@ func _ready() -> void:
 		print("History size: ", history.size())
 		for msg in history:
 			_display_message(msg["id"], msg["name"], msg["text"])
+
+	# After chat_manager created, load friends panel (always run)
+	_load_friends_panel()
 	
 	print("=== ChatUI ready complete ===")
+
+func _load_friends_panel() -> void:
+	# Instantiate the FriendsPanel scene and hide by default
+	var tried_paths = ["res://FriendsPanel.tscn", "res://scenes/friends/FriendsPanel.tscn", "res://StudyScene/FriendsPanel.tscn"]
+	var panel_scene = null
+	for p in tried_paths:
+		panel_scene = load(p)
+		print("_load_friends_panel: tried path=", p, " -> type=", typeof(panel_scene))
+		if panel_scene:
+			break
+	print("_load_friends_panel: selected panel_scene =", panel_scene)
+	
+	if panel_scene is PackedScene:
+		friends_panel = panel_scene.instantiate() as PanelContainer
+		if friends_panel:
+			friends_panel.visible = false
+			friends_panel.custom_minimum_size = Vector2(400, 600) # ensure reasonable size
+			# give it a reasonable position/size on the canvas
+			friends_panel.position = Vector2(100, 60)
+			# ensure it draws above everything else
+			friends_panel.z_index = 200
+			# add to the same parent as chat_panel (CanvasLayer)
+			var parent_node: Node = null
+			if chat_panel and chat_panel.get_parent():
+				parent_node = chat_panel.get_parent()
+			else:
+				parent_node = self
+			parent_node.add_child(friends_panel)
+			print("✓ FriendsPanel instantiated under", parent_node, " (name=", friends_panel.name, ")")
+
+			# DEBUG: Force visible and position on screen so we can confirm it appears
+			var vs = get_viewport().get_visible_rect().size
+			var panel_w = friends_panel.custom_minimum_size.x
+			friends_panel.position = Vector2(max(20, vs.x - panel_w - 20), 60)
+			friends_panel.visible = true
+			friends_panel.z_index = 201  # ensure it's on top
+			print("⚠️ Debug: friends_panel forced visible at position", friends_panel.position)
+
+			# connect selection signal for chatting
+			if friends_panel.has_signal("friend_selected"):
+				friends_panel.friend_selected.connect(_on_friend_selected)
+				print("✓ Connected friends_panel.friend_selected")
+			else:
+				print("⚠️ FriendsPanel has no friend_selected signal")
+
+			# For quick manual testing while debugging, show it briefly if an env flag is set
+			if OS.has_feature("editor") == false and ProjectSettings.has_setting("debug/show_friends_on_start") and ProjectSettings.get_setting("debug/show_friends_on_start"):
+				friends_panel.visible = true
+				friends_panel.raise()
+				print("⚠️ Debug: friends_panel forced visible on start")
+		else:
+			print("❌ Failed to instantiate FriendsPanel from PackedScene")
+	else:
+		print("❌ panel_scene not a PackedScene (got", typeof(panel_scene), ") - looked in:", tried_paths)
 
 func _on_chat_toggle_pressed() -> void:
 	"""Toggle chat visibility"""
@@ -83,6 +166,22 @@ func _on_chat_toggle_pressed() -> void:
 			chat_toggle_button.text = "💬"
 	else:
 		print("ERROR: chat_panel is null!")
+
+func _on_friend_toggle_pressed() -> void:
+	print("_on_friend_toggle_pressed called, friends_panel=", friends_panel)
+	friends_visible = not friends_visible
+	if friends_panel:
+		friends_panel.visible = friends_visible
+		if friends_visible:
+			print("✓ Friends panel shown")
+			friend_toggle_button.text = "👥"
+			# bring to front
+			friends_panel.z_index = 201
+		else:
+			print("✓ Friends panel hidden")
+			friend_toggle_button.text = "👥"
+	else:
+		print("ERROR: friends_panel is null!")
 
 func _on_send_pressed() -> void:
 	"""Send button clicked"""
@@ -160,3 +259,17 @@ func _display_message(sender_id: int, sender_name: String, message: String) -> v
 	if scroll_bar:
 		chat_log.scroll_vertical = int(scroll_bar.max_value)
 		print("✓ Scrolled to bottom")
+
+func _on_friend_selected(friend: Dictionary) -> void:
+	# Called when a friend item is clicked in the friends panel
+	var name = friend.get("username", "")
+	if name != "":
+		print("Friend selected for chat: %s" % name)
+		# prefill input or set chat target
+		if chat_input:
+			chat_input.text = "@%s " % name
+			chat_input.grab_focus()
+	# optionally hide panel after selection
+	friends_visible = false
+	if friends_panel:
+		friends_panel.visible = false

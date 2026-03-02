@@ -1,5 +1,7 @@
 extends PanelContainer
 
+signal friend_selected(friend: Dictionary)  # emitted when a friend entry is clicked
+
 # ============ UI REFERENCES ============
 @onready var search_input = $VBoxContainer/SearchBox/SearchInput
 @onready var search_button = $VBoxContainer/SearchBox/SearchButton
@@ -477,6 +479,10 @@ func _create_friend_item(friend: Dictionary) -> PanelContainer:
 	style.border_width_bottom = 1
 	panel.add_theme_stylebox_override("panel", style)
 	
+	# make whole panel clickable by listening for gui_input
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.connect("gui_input", Callable(self, "_on_friend_item_gui_input").bind(friend))
+	
 	var hbox = HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 10)
 	panel.add_child(hbox)
@@ -507,6 +513,11 @@ func _create_friend_item(friend: Dictionary) -> PanelContainer:
 	hbox.add_child(remove_btn)
 	
 	return panel
+
+func _on_friend_item_gui_input(friend: Dictionary, event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		print("Friend item clicked: ", friend.get("username", ""))
+		emit_signal("friend_selected", friend)
 
 func _update_friend_requests() -> void:
 	"""Update friend requests display with backend data"""
