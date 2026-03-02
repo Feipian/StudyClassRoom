@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"time"
 
 	"github.com/feipian/learning-classroom-backend/internal/auth"
 	"github.com/feipian/learning-classroom-backend/internal/models"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
 )
@@ -67,44 +70,74 @@ func RegisterUser(db *gorm.DB) echo.HandlerFunc {
 // LoginUser handles user login
 func LoginUser(db *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		var req models.UserLoginRequest
+		var req struct {
+			Username string `json:"username"`
+			Password string `json:"password"`
+		}
 
 		if err := c.Bind(&req); err != nil {
-			log.Printf("❌ Invalid login request: %v", err)
-			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request data"})
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request"})
 		}
 
 		// Find user
 		var user models.User
-		if result := db.Where("username = ?", req.Username).First(&user); result.Error != nil {
-			log.Printf("⚠️  User not found: %s", req.Username)
+		if err := db.Where("username = ?", req.Username).First(&user).Error; err != nil {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Invalid username or password"})
 		}
 
 		// Verify password
 		if !auth.VerifyPassword(req.Password, user.PasswordHash) {
-			log.Printf("⚠️  Invalid password for user: %s", req.Username)
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Invalid username or password"})
 		}
 
-		// Generate JWT token
-		token, err := auth.GenerateToken(user.ID, user.Username, user.Email)
-		if err != nil {
-			log.Printf("❌ Failed to generate token: %v", err)
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to generate token"})
+		// Check if user already has an active session
+		var activeSession models.Session
+		result := db.Where("user_id = ? AND expires_at > ?", user.ID, time.Now()).First(&activeSession)
+
+		if result.Error == nil {
+			// Active session exists - reject login
+			log.Printf("❌ LOGIN REJECTED: User %s already logged in. Active session: %s (expires: %v)",
+				user.Username, activeSession.Token[:20]+"...", activeSession.ExpiresAt)
+			return c.JSON(http.StatusConflict, map[string]string{
+				"error":   "User already logged in from another device",
+				"message": "Please logout from your other device first",
+			})
 		}
 
-		log.Printf("✅ User logged in successfully: %s", user.Username)
+		// Clear any expired sessions
+		db.Where("user_id = ? AND expires_at <= ?", user.ID, time.Now()).Delete(&models.Session{})
 
-		// Return token and user data
+		// Generate new token
+		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+			"user_id": user.ID,
+			"exp":     time.Now().Add(24 * time.Hour).Unix(),
+		})
+
+		tokenString, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Token generation failed"})
+		}
+
+		// Store session in database
+		session := models.Session{
+			UserID:    user.ID,
+			Token:     tokenString,
+			ExpiresAt: time.Now().Add(24 * time.Hour),
+		}
+		if err := db.Create(&session).Error; err != nil {
+			log.Printf("❌ Failed to create session for user %s: %v", user.Username, err)
+		} else {
+			log.Printf("✅ LOGIN SUCCESSFUL: User %s (ID: %s) - Session created (expires: %v)",
+				user.Username, user.ID, session.ExpiresAt)
+		}
+
 		return c.JSON(http.StatusOK, map[string]interface{}{
-			"token": token,
+			"token": tokenString,
 			"user": map[string]interface{}{
 				"id":       user.ID,
 				"username": user.Username,
 				"email":    user.Email,
 				"points":   user.Points,
-				"sessions": user.Sessions,
 			},
 		})
 	}
@@ -453,5 +486,20 @@ func RemoveFriend(db *gorm.DB) echo.HandlerFunc {
 		return c.JSON(http.StatusOK, map[string]string{
 			"message": "Friend removed",
 		})
+	}
+}
+
+// LogoutUser handles user logout
+func LogoutUser(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get user from context (set by JWT middleware)
+		user := c.Get("user").(*jwt.Token)
+		claims := user.Claims.(jwt.MapClaims)
+		userID := claims["user_id"].(string)
+
+		// ✅ Delete session from database
+		db.Where("user_id = ?", userID).Delete(&models.Session{})
+
+		return c.JSON(http.StatusOK, map[string]string{"message": "Logged out successfully"})
 	}
 }

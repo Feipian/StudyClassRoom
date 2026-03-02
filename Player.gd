@@ -52,7 +52,23 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
+	
 	if event is InputEventMouseButton and event.pressed:
+		# Check if clicked on UI elements - if so, don't move
+		var chat_button = get_tree().root.get_node_or_null("StudyScene/CanvasLayer/ChatToggleButton")
+		var friend_button = get_tree().root.get_node_or_null("StudyScene/CanvasLayer/FriendToggleButton")
+		var chat_panel = get_tree().root.get_node_or_null("StudyScene/CanvasLayer/ChatPanel")
+		var mouse_pos = event.position
+		
+		# Don't move if clicking on buttons
+		if (chat_button and chat_button.get_global_rect().has_point(mouse_pos)) or \
+		   (friend_button and friend_button.get_global_rect().has_point(mouse_pos)):
+			return
+		
+		# Don't move if clicking on chat panel (including input field)
+		if chat_panel and chat_panel.get_global_rect().has_point(mouse_pos):
+			return
+		
 		target_position = get_global_mouse_position()
 
 func _physics_process(_delta):

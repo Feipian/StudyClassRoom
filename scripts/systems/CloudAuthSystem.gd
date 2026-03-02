@@ -84,38 +84,37 @@ func login_user(username: String, password: String) -> void:
 		"password": password
 	}
 	
-	_make_request(url, HTTPClient.METHOD_POST, request_data, "_on_login_complete")
+	_make_request(url, HTTPClient.METHOD_POST, request_data, "_on_login_response")
 
 
-func _on_login_complete(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var response_text = body.get_string_from_utf8()
+func _on_login_response(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != 0:
+		print("❌ HTTP Error: ", result)
+		auth_failed.emit("Network error")
+		return
 	
-	if response_code == 200:  # OK
-		var parsed = _parse_json(response_text)
-		if parsed == null:
-			auth_failed.emit("Failed to parse login response")
-			return
-		
-		# Backend returns token and user directly, not wrapped in "data"
+	var response_text = body.get_string_from_utf8()
+	var json = JSON.new()
+	json.parse(response_text)
+	var parsed = json.data
+	
+	if response_code == 200:
 		auth_token = parsed.get("token", "")
-		var user_data = parsed.get("user", {})
-		
-		current_user_id = user_data.get("id", "")
-		current_username = user_data.get("username", "")
-		current_user_data = user_data
-		
+		current_username = parsed.get("user", {}).get("username", "")
+		current_user_id = parsed.get("user", {}).get("id", "")
+		current_user_data = parsed.get("user", {})
+		_save_token(auth_token)
 		print("✅ Login successful!")
-		print("   User: ", current_username)
-		print("   Token: ", auth_token.substr(0, 20) + "...")
-		print("   Points: ", user_data.get("points", 0))
-		
-		auth_success.emit(auth_token, user_data)
+		auth_success.emit(auth_token, current_user_data)
+	elif response_code == 409:
+		# ✅ NEW: Handle duplicate login
+		var error_msg = parsed.get("error", "User already logged in")
+		print("❌ ", error_msg)
+		print("   ", parsed.get("message", "Please logout from your other device first"))
+		auth_failed.emit(error_msg)
 	else:
-		var parsed = _parse_json(response_text)
-		# Backend returns "error" field for failures
-		var error_msg = parsed.get("error", parsed.get("message", "Login failed")) if parsed else response_text
-		print("❌ Login failed: ", error_msg)
-		auth_failed.emit(str(error_msg))
+		print("❌ Login failed: ", parsed.get("error", "Unknown error"))
+		auth_failed.emit(parsed.get("error", "Login failed"))
 
 
 ## Verify current token is still valid
@@ -307,6 +306,7 @@ func logout() -> void:
 	current_user_id = ""
 	current_username = ""
 	current_user_data = {}
+	_delete_token_file()
 	print("✅ Logged out successfully")
 
 
@@ -328,3 +328,38 @@ func get_user_id() -> String:
 ## Get current username
 func get_username() -> String:
 	return current_username
+
+
+# ============ TOKEN PERSISTENCE ============
+
+const TOKEN_FILE = "user://auth_token.save"
+
+## Save auth token to file for persistence
+func _save_token(token: String) -> void:
+	"""Save auth token to file for persistence across sessions"""
+	var file = FileAccess.open(TOKEN_FILE, FileAccess.WRITE)
+	if file:
+		file.store_var(token)
+		print("✓ Token saved locally")
+	else:
+		print("⚠️ Failed to save token to file")
+
+
+## Load saved token from file
+func _load_token() -> String:
+	"""Load saved token from file for auto-login"""
+	if FileAccess.file_exists(TOKEN_FILE):
+		var file = FileAccess.open(TOKEN_FILE, FileAccess.READ)
+		if file:
+			var token = file.get_var()
+			print("✓ Token loaded from file")
+			return token
+	return ""
+
+
+## Delete saved token file on logout
+func _delete_token_file() -> void:
+	"""Delete saved token file on logout"""
+	if FileAccess.file_exists(TOKEN_FILE):
+		DirAccess.remove_absolute(TOKEN_FILE)
+		print("✓ Token file deleted")

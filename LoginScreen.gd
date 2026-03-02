@@ -284,7 +284,10 @@ func _parse_error_message(error: String) -> String:
 	"""Convert backend error to user-friendly message"""
 	var lower_error = error.to_lower()
 	
-	# Check for specific error types
+	# ✅ NEW: Check for duplicate login
+	if "already logged in" in lower_error:
+		return "This account is already logged in from another device.\nPlease logout there first, or wait 24 hours for auto-logout."
+	
 	if "already exists" in lower_error:
 		return "Username or email already taken. Please choose another."
 	
@@ -294,13 +297,9 @@ func _parse_error_message(error: String) -> String:
 	if "password" in lower_error:
 		return "Password is too weak. Use at least 4 characters."
 	
-	if "email" in lower_error:
-		return "Invalid email address."
-	
 	if "timeout" in lower_error or "connection" in lower_error:
 		return "Connection lost. Is the backend running on port 8080?"
 	
-	# Default message
 	return error
 
 func show_error(message: String) -> void:

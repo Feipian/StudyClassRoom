@@ -29,7 +29,7 @@ func InitDB() (*gorm.DB, error) {
 
 	// Auto migrate models
 	log.Println("🔄 Running database migrations...")
-	if err := db.AutoMigrate(&models.User{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Session{}); err != nil {
 		return nil, fmt.Errorf("failed to run migrations: %w", err)
 	}
 

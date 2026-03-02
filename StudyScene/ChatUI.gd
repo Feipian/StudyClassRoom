@@ -41,33 +41,41 @@ func _ready() -> void:
 
 	# Find or create ChatManager from scene
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
+	print("Initial ChatManager search: ", chat_manager)
+	
 	if not chat_manager:
-		print("Creating ChatManager from scene...")
+		print("ChatManager not found at root, creating...")
+		# Try loading from res://core/ChatManager.tscn first
 		var chat_manager_scene = load("res://core/ChatManager.tscn")
-		print("chat_manager_scene type=", typeof(chat_manager_scene), " value=", chat_manager_scene)
 		if chat_manager_scene:
+			print("✓ ChatManager.tscn loaded, instantiating...")
 			chat_manager = chat_manager_scene.instantiate()
 			if chat_manager:
 				chat_manager.name = "ChatManager"
 				get_tree().root.add_child(chat_manager)
-				print("✓ ChatManager created from scene")
+				await get_tree().process_frame  # Wait one frame for _ready()
+				print("✓ ChatManager created from tscn and added to root")
 			else:
-				print("❌ ERROR: chat_manager_scene.instantiate() returned null")
+				print("❌ ERROR: ChatManager.tscn.instantiate() failed")
 		else:
-			print("❌ ERROR: Could not load ChatManager.tscn")
-			# fallback: try manual creation using script (less ideal but works)
+			print("❌ ERROR: ChatManager.tscn not found at res://core/ChatManager.tscn")
+		
+		# If still null, try fallback
+		if not chat_manager:
+			print("Trying fallback: manual ChatManager creation...")
 			var manual = Node.new()
-			manual.set_script(load("res://core/ChatManager.gd"))
-			if manual.get_script():
+			var script = load("res://scenes/chat/ChatManager.gd")
+			if script:
+				manual.set_script(script)
 				manual.name = "ChatManager"
 				get_tree().root.add_child(manual)
 				chat_manager = manual
-				print("✓ ChatManager manually created as fallback")
+				await get_tree().process_frame  # Wait for _ready()
+				print("✓ ChatManager created manually and added to root")
 			else:
-				print("❌ Fallback ChatManager script load failed too")
-		
+				print("❌ ERROR: ChatManager.gd script not found at res://scenes/chat/ChatManager.gd")
 	else:
-		print("✓ Found existing ChatManager")
+		print("✓ Found existing ChatManager at root")
 
 	# Connect chat signals (now ChatManager script is properly loaded)
 	if chat_manager and chat_manager.has_signal("message_received"):
@@ -188,7 +196,7 @@ func _on_send_pressed() -> void:
 	if chat_input:
 		_send_message()
 
-func _on_input_submitted(new_text: String) -> void:
+func _on_input_submitted(_new_text: String) -> void:
 	"""Enter key pressed in input field"""
 	_send_message()
 
@@ -262,9 +270,9 @@ func _display_message(sender_id: int, sender_name: String, message: String) -> v
 
 func _on_friend_selected(friend: Dictionary) -> void:
 	# Called when a friend item is clicked in the friends panel
-	var name = friend.get("username", "")
-	if name != "":
-		print("Friend selected for chat: %s" % name)
+	var friend_name = friend.get("username", "")
+	if friend_name != "":
+		print("Friend selected for chat: %s" % friend_name)
 		# prefill input or set chat target
 		if chat_input:
 			chat_input.text = "@%s " % name
