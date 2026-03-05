@@ -33,6 +33,9 @@ func _ready() -> void:
 	username_input.text_submitted.connect(_on_username_submitted)
 	password_input.text_submitted.connect(_on_password_submitted)
 	
+	# Handle window close
+	# get_tree().root.window_close_requested.connect(_on_window_close_requested)
+	
 	# Wait for Docker backend to be ready
 	print("📡 Waiting for Docker backend...")
 	show_error("Waiting for backend...")
@@ -54,6 +57,31 @@ func _ready() -> void:
 		_attempt_auto_login()
 	else:
 		print("✓ LoginScreen ready (auto-login disabled)")
+
+
+func _notification(what: int) -> void:
+	"""Handle system notifications including window close"""
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		print("🚪 Window closing - logging out user...")
+		_logout_on_exit()
+		get_tree().quit()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		print("🚪 Back button pressed - logging out user...")
+		_logout_on_exit()
+		get_tree().quit()
+
+
+func _logout_on_exit() -> void:
+	"""Logout the current user when the window closes"""
+	if cloud_auth and cloud_auth.has_method("logout_user"):
+		print("🔐 Calling logout_user()...")
+		cloud_auth.logout_user()
+	else:
+		print("⚠️ CloudAuthSystem not available, deleting token file...")
+		var token_file = "user://auth_token.save"
+		if FileAccess.file_exists(token_file):
+			DirAccess.remove_absolute(token_file)
+			print("✓ Token file deleted on exit")
 
 
 func _initialize_cloud_auth() -> void:

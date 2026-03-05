@@ -11,16 +11,23 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 	// API v1 routes
 	v1 := e.Group("/api/v1")
 	{
-		// Authentication routes (no auth required)
+		// Authentication routes
 		auth := v1.Group("/auth")
 		{
 			auth.POST("/register", RegisterUser(db))
 			auth.POST("/login", LoginUser(db))
 		}
 
+		// Logout requires JWT token - create protected auth group
+		authProtected := v1.Group("/auth")
+		authProtected.Use(middleware.JWTMiddleware(db))
+		{
+			authProtected.POST("/logout", LogoutUser(db))
+		}
+
 		// User routes (requires JWT)
 		users := v1.Group("/users")
-		users.Use(middleware.JWTMiddleware())
+		users.Use(middleware.JWTMiddleware(db))
 		{
 			users.GET("", GetAllUsers(db))                // List all users
 			users.GET("/:id", GetUser(db))                // Get specific user
@@ -32,7 +39,7 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 
 		// Friend routes (requires JWT)
 		friends := v1.Group("/friends")
-		friends.Use(middleware.JWTMiddleware())
+		friends.Use(middleware.JWTMiddleware(db))
 		{
 			friends.GET("", GetUserFriends(db))                            // List current user's friends
 			friends.GET("/requests", GetFriendRequests(db))                // List friend requests
@@ -47,5 +54,9 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 		{
 			leaderboard.GET("", GetLeaderboard(db))
 		}
+
+		// Maintenance routes (no auth required - can be called manually)
+		v1.POST("/maintenance/cleanup-sessions", CleanupExpiredSessions(db))
+		v1.POST("/maintenance/force-cleanup", ForceCleanupAllSessions(db))
 	}
 }

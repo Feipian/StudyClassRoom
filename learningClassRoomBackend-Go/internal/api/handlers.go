@@ -90,22 +90,26 @@ func LoginUser(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Invalid username or password"})
 		}
 
-		// Check if user already has an active session
-		var activeSession models.Session
-		result := db.Where("user_id = ? AND expires_at > ?", user.ID, time.Now()).First(&activeSession)
-
+		// ✅ CHECK: Prevent simultaneous login from multiple devices
+		// Only allow one ACTIVE session per user at a time
+		var existingSession models.Session
+		result := db.Where("user_id = ? AND status = ?", user.ID, "active").First(&existingSession)
 		if result.Error == nil {
-			// Active session exists - reject login
-			log.Printf("❌ LOGIN REJECTED: User %s already logged in. Active session: %s (expires: %v)",
-				user.Username, activeSession.Token[:20]+"...", activeSession.ExpiresAt)
-			return c.JSON(http.StatusConflict, map[string]string{
-				"error":   "User already logged in from another device",
-				"message": "Please logout from your other device first",
-			})
+			// Check if session has expired
+			if time.Now().Before(existingSession.ExpiresAt) {
+				// Session still valid
+				log.Printf("⚠️ BLOCKED: User %s already logged in from another device (Session ID: %s)", user.Username, existingSession.ID)
+				return c.JSON(http.StatusConflict, map[string]string{"error": "This account is already logged in from another device. Please logout first."})
+			} else {
+				// Session has expired, mark it as logged_out and allow new login
+				log.Printf("⚠️ Old session expired for %s, marking as logged_out", user.Username)
+				db.Model(&existingSession).Update("status", "logged_out")
+			}
+		} else if result.Error != gorm.ErrRecordNotFound {
+			// Database error
+			log.Printf("❌ Database error checking sessions: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Server error"})
 		}
-
-		// Clear any expired sessions
-		db.Where("user_id = ? AND expires_at <= ?", user.ID, time.Now()).Delete(&models.Session{})
 
 		// Generate new token
 		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
@@ -364,11 +368,33 @@ func GetUserFriends(db *gorm.DB) echo.HandlerFunc {
 
 		currentUserID := userID.(string)
 
-		// For now, return empty array (friends system not fully implemented)
-		// TODO: Implement friends table and relationship
-		var friends []models.User
+		// Get all friendships where current user is one of the participants
+		var friendships []models.Friendship
+		if err := db.Where("user_id_1 = ? OR user_id_2 = ?", currentUserID, currentUserID).Find(&friendships).Error; err != nil {
+			log.Printf("❌ Error fetching friendships: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch friends"})
+		}
 
-		log.Printf("✅ Retrieved friends for user: %s", currentUserID)
+		// Extract friend IDs
+		var friendIDs []string
+		for _, friendship := range friendships {
+			if friendship.UserID1 == currentUserID {
+				friendIDs = append(friendIDs, friendship.UserID2)
+			} else {
+				friendIDs = append(friendIDs, friendship.UserID1)
+			}
+		}
+
+		// Fetch friend details
+		var friends []models.User
+		if len(friendIDs) > 0 {
+			if err := db.Where("id IN ?", friendIDs).Find(&friends).Error; err != nil {
+				log.Printf("❌ Error fetching friend details: %v", err)
+				return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch friend details"})
+			}
+		}
+
+		log.Printf("✅ Retrieved %d friends for user: %s", len(friends), currentUserID)
 
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"data": friends,
@@ -387,11 +413,14 @@ func GetFriendRequests(db *gorm.DB) echo.HandlerFunc {
 
 		currentUserID := userID.(string)
 
-		// For now, return empty array (friends system not fully implemented)
-		// TODO: Implement friend_requests table
-		var requests []map[string]interface{}
+		// Get all pending requests TO current user (requests they received)
+		var requests []models.FriendRequest
+		if err := db.Where("to_user_id = ? AND status = ?", currentUserID, "pending").Find(&requests).Error; err != nil {
+			log.Printf("❌ Error fetching friend requests: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch requests"})
+		}
 
-		log.Printf("✅ Retrieved friend requests for user: %s", currentUserID)
+		log.Printf("✅ Retrieved %d friend requests for user: %s", len(requests), currentUserID)
 
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"data": requests,
@@ -420,11 +449,45 @@ func SendFriendRequest(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "recipient_id required"})
 		}
 
-		log.Printf("✅ Friend request sent from %s to %s", currentUserID, recipientID)
+		// Validate recipient exists
+		var recipient models.User
+		if err := db.First(&recipient, "id = ?", recipientID).Error; err != nil {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Recipient not found"})
+		}
 
-		// TODO: Implement friend_requests table and logic
-		return c.JSON(http.StatusCreated, map[string]string{
+		// Check if already friends
+		var friendship models.Friendship
+		userID1, userID2 := currentUserID, recipientID
+		if userID1 > userID2 {
+			userID1, userID2 = userID2, userID1
+		}
+		if err := db.Where("user_id_1 = ? AND user_id_2 = ?", userID1, userID2).First(&friendship).Error; err == nil {
+			return c.JSON(http.StatusConflict, map[string]string{"error": "Already friends"})
+		}
+
+		// Check if request already pending
+		var existingRequest models.FriendRequest
+		if err := db.Where("from_user_id = ? AND to_user_id = ? AND status = ?", currentUserID, recipientID, "pending").First(&existingRequest).Error; err == nil {
+			return c.JSON(http.StatusConflict, map[string]string{"error": "Request already pending"})
+		}
+
+		// Create new friend request
+		friendRequest := models.FriendRequest{
+			FromUserID: currentUserID,
+			ToUserID:   recipientID,
+			Status:     "pending",
+		}
+
+		if err := db.Create(&friendRequest).Error; err != nil {
+			log.Printf("❌ Failed to create friend request: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to send request"})
+		}
+
+		log.Printf("✅ Friend request sent from %s to %s (Request ID: %s)", currentUserID, recipientID, friendRequest.ID)
+
+		return c.JSON(http.StatusCreated, map[string]interface{}{
 			"message": "Friend request sent",
+			"request": friendRequest,
 		})
 	}
 }
@@ -438,13 +501,63 @@ func AcceptFriendRequest(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 		}
 
+		currentUserID := userID.(string)
 		requestID := c.Param("id")
 
-		log.Printf("✅ Friend request %s accepted", requestID)
+		// Get the friend request
+		var friendRequest models.FriendRequest
+		if err := db.First(&friendRequest, "id = ?", requestID).Error; err != nil {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Request not found"})
+		}
 
-		// TODO: Implement friend request acceptance logic
-		return c.JSON(http.StatusOK, map[string]string{
-			"message": "Friend request accepted",
+		// Verify current user is the recipient
+		if friendRequest.ToUserID != currentUserID {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "Cannot accept other users' requests"})
+		}
+
+		// Check if already pending
+		if friendRequest.Status != "pending" {
+			return c.JSON(http.StatusConflict, map[string]string{"error": "Request is no longer pending"})
+		}
+
+		// Start transaction
+		tx := db.Begin()
+
+		// Update request status
+		if err := tx.Model(&friendRequest).Update("status", "accepted").Error; err != nil {
+			tx.Rollback()
+			log.Printf("❌ Failed to update friend request: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to accept request"})
+		}
+
+		// Create friendship record
+		userID1, userID2 := friendRequest.FromUserID, friendRequest.ToUserID
+		if userID1 > userID2 {
+			userID1, userID2 = userID2, userID1
+		}
+
+		friendship := models.Friendship{
+			UserID1: userID1,
+			UserID2: userID2,
+		}
+
+		if err := tx.Create(&friendship).Error; err != nil {
+			tx.Rollback()
+			log.Printf("❌ Failed to create friendship: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to create friendship"})
+		}
+
+		// Commit transaction
+		if err := tx.Commit().Error; err != nil {
+			log.Printf("❌ Transaction failed: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to process request"})
+		}
+
+		log.Printf("✅ Friend request %s accepted. Friendship created between %s and %s", requestID, friendRequest.FromUserID, friendRequest.ToUserID)
+
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"message":    "Friend request accepted",
+			"friendship": friendship,
 		})
 	}
 }
@@ -458,12 +571,34 @@ func DeclineFriendRequest(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 		}
 
+		currentUserID := userID.(string)
 		requestID := c.Param("id")
+
+		// Get the friend request
+		var friendRequest models.FriendRequest
+		if err := db.First(&friendRequest, "id = ?", requestID).Error; err != nil {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Request not found"})
+		}
+
+		// Verify current user is the recipient
+		if friendRequest.ToUserID != currentUserID {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "Cannot decline other users' requests"})
+		}
+
+		// Check if already pending
+		if friendRequest.Status != "pending" {
+			return c.JSON(http.StatusConflict, map[string]string{"error": "Request is no longer pending"})
+		}
+
+		// Update request status to declined
+		if err := db.Model(&friendRequest).Update("status", "declined").Error; err != nil {
+			log.Printf("❌ Failed to decline friend request: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to decline request"})
+		}
 
 		log.Printf("✅ Friend request %s declined", requestID)
 
-		// TODO: Implement friend request decline logic
-		return c.JSON(http.StatusOK, map[string]string{
+		return c.JSON(http.StatusOK, map[string]interface{}{
 			"message": "Friend request declined",
 		})
 	}
@@ -478,12 +613,30 @@ func RemoveFriend(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
 		}
 
+		currentUserID := userID.(string)
 		friendID := c.Param("id")
 
-		log.Printf("✅ Friend %s removed", friendID)
+		// Find the friendship record
+		var friendship models.Friendship
+		userID1, userID2 := currentUserID, friendID
+		if userID1 > userID2 {
+			userID1, userID2 = userID2, userID1
+		}
 
-		// TODO: Implement friend removal logic
-		return c.JSON(http.StatusOK, map[string]string{
+		result := db.Where("user_id_1 = ? AND user_id_2 = ?", userID1, userID2).First(&friendship)
+		if result.Error != nil {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Friendship not found"})
+		}
+
+		// Delete the friendship
+		if err := db.Delete(&friendship).Error; err != nil {
+			log.Printf("❌ Failed to remove friend: %v", err)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to remove friend"})
+		}
+
+		log.Printf("✅ Friend %s removed from user %s", friendID, currentUserID)
+
+		return c.JSON(http.StatusOK, map[string]interface{}{
 			"message": "Friend removed",
 		})
 	}
@@ -492,14 +645,67 @@ func RemoveFriend(db *gorm.DB) echo.HandlerFunc {
 // LogoutUser handles user logout
 func LogoutUser(db *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		// Get user from context (set by JWT middleware)
-		user := c.Get("user").(*jwt.Token)
-		claims := user.Claims.(jwt.MapClaims)
-		userID := claims["user_id"].(string)
+		// Get user_id from context (set by JWT middleware)
+		userID, ok := c.Get("user_id").(string)
+		if !ok || userID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Invalid user context"})
+		}
 
-		// ✅ Delete session from database
-		db.Where("user_id = ?", userID).Delete(&models.Session{})
+		username, _ := c.Get("username").(string)
 
+		log.Printf("🚪 LOGOUT REQUEST received for user: %s (%s)", username, userID)
+		log.Printf("   📤 Request headers: %v", c.Request().Header.Get("Authorization")[:20])
+
+		// ✅ Mark session as logged_out (don't delete, just mark status)
+		result := db.Model(&models.Session{}).Where("user_id = ?", userID).Update("status", "logged_out")
+
+		if result.Error != nil {
+			log.Printf("❌ Failed to logout user %s (%s): %v", username, userID, result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Logout failed"})
+		}
+
+		log.Printf("✅ LOGOUT SUCCESSFUL - User %s (%s) - marked %d session(s) as logged_out", username, userID, result.RowsAffected)
+		log.Printf("   📝 Sessions marked as logged_out: %d", result.RowsAffected)
 		return c.JSON(http.StatusOK, map[string]string{"message": "Logged out successfully"})
+	}
+}
+
+// CleanupExpiredSessions removes all expired sessions from the database
+func CleanupExpiredSessions(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Delete all expired sessions
+		now := time.Now()
+		result := db.Where("expires_at < ?", now).Delete(&models.Session{})
+
+		if result.Error != nil {
+			log.Printf("❌ Failed to cleanup expired sessions: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Cleanup failed"})
+		}
+
+		log.Printf("✅ Cleaned up %d expired sessions", result.RowsAffected)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"message": "Cleanup completed",
+			"deleted": result.RowsAffected,
+		})
+	}
+}
+
+// ForceCleanupAllSessions removes ALL sessions from the database (for testing/maintenance)
+func ForceCleanupAllSessions(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Delete ALL sessions
+		result := db.Delete(&models.Session{})
+
+		if result.Error != nil {
+			log.Printf("❌ Failed to force cleanup sessions: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Cleanup failed"})
+		}
+
+		log.Printf("⚠️  FORCE CLEANUP: Deleted ALL %d sessions from database", result.RowsAffected)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"message": "All sessions deleted",
+			"deleted": result.RowsAffected,
+		})
 	}
 }

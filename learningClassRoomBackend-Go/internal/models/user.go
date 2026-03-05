@@ -67,20 +67,55 @@ type UserStatsRequest struct {
 
 // Session represents an active user session
 type Session struct {
-	ID        string    `gorm:"primaryKey" json:"id"`
+	Token     string    `gorm:"primaryKey" json:"token"` // JWT token as primary key (already unique)
 	UserID    string    `gorm:"index" json:"user_id"`
-	Token     string    `gorm:"uniqueIndex" json:"token"`
+	Status    string    `gorm:"default:'active'" json:"status"` // active or logged_out
 	ExpiresAt time.Time `json:"expires_at"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// BeforeCreate generates UUID for new sessions
+// BeforeCreate sets the creation time for new sessions
 func (s *Session) BeforeCreate(tx *gorm.DB) error {
-	if s.ID == "" {
-		s.ID = uuid.New().String()
-	}
 	if s.CreatedAt.IsZero() {
 		s.CreatedAt = time.Now()
+	}
+	return nil
+}
+
+// FriendRequest represents a pending friend request between two users
+type FriendRequest struct {
+	ID         string    `gorm:"primaryKey" json:"id"`
+	FromUserID string    `gorm:"column:from_user_id;index" json:"from_user_id"`
+	ToUserID   string    `gorm:"column:to_user_id;index" json:"to_user_id"`
+	Status     string    `gorm:"default:pending" json:"status"` // pending, accepted, declined
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// BeforeCreate generates UUID for new friend requests
+func (fr *FriendRequest) BeforeCreate(tx *gorm.DB) error {
+	if fr.ID == "" {
+		fr.ID = uuid.New().String()
+	}
+	return nil
+}
+
+// Friendship represents an accepted friendship between two users
+type Friendship struct {
+	ID        string    `gorm:"primaryKey" json:"id"`
+	UserID1   string    `gorm:"column:user_id_1;index:,composite:friend_pair" json:"user_id_1"`
+	UserID2   string    `gorm:"column:user_id_2;index:,composite:friend_pair" json:"user_id_2"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// BeforeCreate generates UUID for new friendships
+func (f *Friendship) BeforeCreate(tx *gorm.DB) error {
+	if f.ID == "" {
+		f.ID = uuid.New().String()
+	}
+	// Ensure consistent ordering for bidirectional friendship
+	if f.UserID1 > f.UserID2 {
+		f.UserID1, f.UserID2 = f.UserID2, f.UserID1
 	}
 	return nil
 }

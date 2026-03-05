@@ -20,6 +20,48 @@ func _ready() -> void:
 	set_current_selection(0)
 	_update_button_labels()
 
+
+func _notification(what: int) -> void:
+	"""Handle system notifications including window close"""
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		print("🚪 Game closing - logging out user...")
+		# Set the window to accept close request later
+		get_tree().set_auto_accept_quit(false)
+		_logout_on_exit()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		print("🚪 Back button pressed - logging out user...")
+		get_tree().set_auto_accept_quit(false)
+		_logout_on_exit()
+
+
+func _logout_on_exit() -> void:
+	"""Logout the current user when the game closes - async wait for response"""
+	# Find the CloudAuthSystem in the scene
+	var cloud_auth = get_tree().root.find_child("CloudAuthSystem", true, false)
+	if cloud_auth == null:
+		# Try to get it from autoload
+		cloud_auth = get_node_or_null("/root/CloudAuthSystem")
+	
+	if cloud_auth and cloud_auth.has_method("logout_user_async"):
+		print("🔐 Calling logout_user_async() and waiting...")
+		
+		# Simply await the logout with a reasonable timeout
+		await cloud_auth.logout_user_async()
+		
+		print("✅ Logout finalized before exit")
+	else:
+		print("⚠️ CloudAuthSystem not found, manual cleanup...")
+		# Fallback: just delete the token file
+		var token_file = "user://auth_token.save"
+		if FileAccess.file_exists(token_file):
+			DirAccess.remove_absolute(token_file)
+			print("✓ Token file deleted on exit")
+	
+	# NOW quit the game after logout is complete
+	print("🚪 Quitting game after logout complete...")
+	get_tree().quit()
+
+
 func _update_button_labels() -> void:
 	# Update button text based on whether this is a host or client
 	if NetworkController.server_active:

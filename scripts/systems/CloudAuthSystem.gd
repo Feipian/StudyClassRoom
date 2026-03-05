@@ -23,6 +23,7 @@ var current_user_data: Dictionary = {}
 # ============ PRIVATE VARIABLES ============
 # Tracking for concurrent requests (optional optimization)
 var is_ready: bool = false  # Flag to track initialization status
+var active_requests: Array = []  # Keep HTTPRequest nodes alive!
 
 
 func _ready() -> void:
@@ -139,6 +140,97 @@ func _on_verify_complete(_result: int, response_code: int, _headers: PackedStrin
 		print("❌ Token is invalid or expired")
 		auth_token = ""
 		auth_failed.emit("Token expired")
+
+
+## Logout current user and release session
+func logout_user() -> void:
+	"""Logout current user and release their session on the backend"""
+	if auth_token == "":
+		print("⚠️ No active session to logout from")
+		_cleanup_local_session()
+		return
+	
+	print("🚪 Logging out...")
+	var url = BACKEND_URL + "/auth/logout"
+	_make_request(url, HTTPClient.METHOD_POST, {}, "_on_logout_complete", true)
+
+
+func logout_user_async() -> void:
+	"""Logout user and wait for response - for clean exit"""
+	if auth_token == "":
+		print("⚠️ No active session to logout from")
+		_cleanup_local_session()
+		return
+	
+	print("🚪 [ASYNC] Logging out and waiting for response...")
+	print("   🔑 Token: ", auth_token.substr(0, 20), "...")
+	print("   👤 User ID: ", current_user_id)
+	print("   📝 Username: ", current_username)
+	
+	# Send logout request
+	var url = BACKEND_URL + "/auth/logout"
+	
+	# Include user info in request body for extra clarity
+	var request_data = {
+		"user_id": current_user_id,
+		"username": current_username
+	}
+	
+	print("📤 Sending logout with user data:")
+	print("   User ID: ", current_user_id)
+	print("   Username: ", current_username)
+	print("   Auth Header: Bearer ", auth_token.substr(0, 20), "...")
+	
+	# Send request with auth token (backend will use JWT to verify)
+	_make_request(url, HTTPClient.METHOD_POST, request_data, "_on_logout_complete", true)
+	
+	print("📡 Logout request sent to backend, waiting for response...")
+	
+	# Wait for HTTP response - increased to 2 full seconds
+	# This is the CRITICAL part - must give enough time for callback
+	var wait_frames = 120  # 2 seconds at 60fps
+	for i in range(wait_frames):
+		await get_tree().process_frame
+		
+		# Print progress every 30 frames
+		if i > 0 and i % 30 == 0:
+			print("   ⏳ Still waiting... ", (i / 60.0), " seconds elapsed")
+	
+	# Always cleanup local session after waiting
+	# Whether backend responded or not, we should logout locally
+	if auth_token != "":  # If still logged in after wait
+		print("⚠️ No callback received, but cleaning up local session anyway")
+		_cleanup_local_session()
+	
+	print("✓ Logout finalized")
+
+
+func _on_logout_complete(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	"""Handle logout response from backend (for normal logout button)"""
+	var response_text = body.get_string_from_utf8()
+	print("📞 Logout callback triggered!")
+	print("   📊 HTTP Result: ", _result)
+	print("   🔢 Response Code: ", response_code)
+	print("   📄 Response Body: ", response_text)
+	
+	if response_code == 200:
+		var parsed = _parse_json(response_text)
+		print("✅ Logout successful! ", parsed.get("message", "No message"))
+		_cleanup_local_session()
+	else:
+		print("⚠️ Logout response code: ", response_code)
+		print("   Backend message: ", response_text)
+		_cleanup_local_session()
+
+
+func _cleanup_local_session() -> void:
+	"""Clear all local session data"""
+	auth_token = ""
+	current_user_id = ""
+	current_username = ""
+	current_user_data = {}
+	_delete_token_file()
+	print("✓ Local session cleared")
 
 
 # ============ USER PROFILE METHODS ============
@@ -259,7 +351,24 @@ func _on_leaderboard_loaded(_result: int, response_code: int, _headers: PackedSt
 func _make_request(url: String, method: int, data: Dictionary, callback: String, requires_auth: bool = false) -> void:
 	var http = HTTPRequest.new()
 	add_child(http)
-	http.request_completed.connect(Callable(self, callback))
+	
+	# ⭐ CRITICAL: Keep reference to prevent garbage collection!
+	active_requests.append(http)
+	
+	print("🔗 [HTTPRequest Created] URL: ", url, " Callback: ", callback)
+	print("   📊 Active requests: ", active_requests.size())
+	
+	# Connect callback with cleanup
+	http.request_completed.connect(func(result: int, response_code: int, resp_headers: PackedStringArray, body: PackedByteArray):
+		print("   ✅ Callback handler triggered for: ", callback)
+		# Call the actual callback
+		call(callback, result, response_code, resp_headers, body)
+		# Remove from active requests
+		active_requests.erase(http)
+		print("   🧹 Cleaned up request, remaining: ", active_requests.size())
+		# Queue node for deletion
+		http.queue_free()
+	)
 	
 	var headers = ["Content-Type: application/json"]
 	
@@ -275,10 +384,13 @@ func _make_request(url: String, method: int, data: Dictionary, callback: String,
 	
 	# Send request
 	var body_str = "" if data.is_empty() else JSON.stringify(data)
+	print("   📤 Sending body: ", body_str if body_str != "" else "(empty)")
 	var error = http.request(url, headers, method, body_str)
 	
 	if error != OK:
 		print("❌ Failed to send request: ", error)
+		active_requests.erase(http)
+		http.queue_free()
 		return
 	
 	print("📡 Request sent to: ", url)
