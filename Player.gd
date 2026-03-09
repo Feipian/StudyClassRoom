@@ -53,6 +53,19 @@ func _input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
 	
+	# Get reference to ChatUI to check if private chat panel is active
+	var chat_ui = get_tree().root.get_node_or_null("StudyScene/CanvasLayer")
+	var private_chat_active = false
+	if chat_ui and chat_ui.has_meta("private_chat_panel_active"):
+		private_chat_active = chat_ui.get_meta("private_chat_panel_active")
+	elif chat_ui and "private_chat_panel_active" in chat_ui:
+		private_chat_active = chat_ui.private_chat_panel_active
+	
+	# Block all input if private chat panel is open (Issue #35)
+	if private_chat_active:
+		print("🚫 Input blocked - private chat panel active")
+		return
+	
 	if event is InputEventMouseButton and event.pressed:
 		# Check if clicked on UI elements - if so, don't move
 		var chat_button = get_tree().root.get_node_or_null("StudyScene/CanvasLayer/ChatToggleButton")

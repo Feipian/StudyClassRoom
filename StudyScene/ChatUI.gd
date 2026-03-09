@@ -16,6 +16,7 @@ var chat_manager: Node
 var chat_visible: bool = true
 var friends_panel: PanelContainer = null
 var friends_visible: bool = false
+var private_chat_panel_active: bool = false  # Track if private chat panel is open (blocks player input)
 
 func _ready() -> void:
 	print("=== ChatUI _ready() ===")
@@ -353,12 +354,45 @@ func _on_friend_selected(friend: Dictionary) -> void:
 	# Show the private chat panel — z_index=202 ensures it's above everything
 	private_chat_panel.z_index = 202
 	private_chat_panel.visible = true
+	private_chat_panel.move_to_front()
+	print("✓ Private chat panel shown at pos: ", private_chat_panel.position, " size: ", private_chat_panel.size)
+	print("  visible=", private_chat_panel.visible, " z_index=", private_chat_panel.z_index)
+	print("  parent=", private_chat_panel.get_parent(), " in_tree=", private_chat_panel.is_inside_tree())
+
+	# Load the conversation with this friend
+	if private_chat_panel.has_method("set_current_user"):
+		private_chat_panel.set_current_user(friend)
+		print("✓ Conversation loaded for: ", friend_name)
+	else:
+		print("⚠️ Could not load conversation (no set_current_user method)")
+
+	# Block all player input while chat panel is open (Issue #35)
+	private_chat_panel_active = true
+	get_tree().root.set_input_as_handled()  # Consume the click event
+	print("⏸️ Player input blocked - private chat panel active")
+
+	# Hide the friends panel and chat panel (and toggle buttons)
+	_hide_toggle_buttons()
+	
+	friends_visible = false
+	if friends_panel:
+		friends_panel.visible = false
+		print("✓ Friends panel hidden")
+
+	# Hide chat panel so it doesn't overlap
+	if chat_panel:
+		chat_panel.visible = false
+		print("✓ Chat panel hidden")
 	
 
 
 func _on_private_chat_panel_closed() -> void:
 	"""Called when PrivateChatPanel closes"""
 	print("🔚 Private chat panel closed")
+	
+	# Re-enable player input (Issue #35)
+	private_chat_panel_active = false
+	print("▶️ Player input re-enabled")
 	
 	# Show toggle buttons again
 	_show_toggle_buttons()
