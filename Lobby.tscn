@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3 uid="uid://cobfb7h8yuvvb"]
+[gd_scene load_steps=4 format=3 uid="uid://cobfb7h8yuvvb"]
 
 [ext_resource type="Script" uid="uid://c2wwoskjuyv8x" path="res://lobby_ui.gd" id="1_abcde"]
 [ext_resource type="PackedScene" uid="uid://d0ifjp7q6ir61" path="res://FriendsPanel.tscn" id="2_friends"]
+[ext_resource type="PackedScene" uid="uid://c8wqp3m4dvc" path="res://scenes/chat/PrivateChatPanel.tscn" id="3_chat"]
 
 [node name="Lobby" type="Control"]
 layout_mode = 3
@@ -70,6 +71,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "👥 Friends"
 
+[node name="ChatButton" type="Button" parent="VBox/ButtonContainer"]
+custom_minimum_size = Vector2(150, 45)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "💬 Chat"
+
 [node name="ManualIPContainer" type="HBoxContainer" parent="VBox"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
@@ -133,4 +140,18 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="FriendsPanel" parent="FriendsPanelContainer" instance=ExtResource("2_friends")]
+layout_mode = 2
+
+[node name="PrivateChatPanelContainer" type="CenterContainer" parent="."]
+visible = false
+z_index = 100
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PrivateChatPanel" parent="PrivateChatPanelContainer" instance=ExtResource("3_chat")]
 layout_mode = 2

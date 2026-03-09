@@ -19,7 +19,7 @@ func CORSMiddleware() echo.MiddlewareFunc {
 
 // LoggingMiddleware logs HTTP requests
 func LoggingMiddleware() echo.MiddlewareFunc {
-	return func(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(next echo.HsandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			start := time.Now()
 			err := next(c)

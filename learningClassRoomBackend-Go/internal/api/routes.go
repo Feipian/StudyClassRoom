@@ -55,6 +55,17 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 			leaderboard.GET("", GetLeaderboard(db))
 		}
 
+		// Chat/Message routes (requires JWT)
+		chat := v1.Group("/chat")
+		chat.Use(middleware.JWTMiddleware(db))
+		{
+			chat.POST("/send", SendMessage(db))                    // Send a message
+			chat.GET("/messages/:user_id", GetMessages(db))        // Get chat history with user
+			chat.GET("/conversations", GetConversations(db))       // Get list of conversations
+			chat.PUT("/messages/:user_id/read", MarkMessagesAsRead(db)) // Mark messages as read
+			chat.GET("/unread", GetUnreadCount(db))                // Get unread message count
+		}
+
 		// Maintenance routes (no auth required - can be called manually)
 		v1.POST("/maintenance/cleanup-sessions", CleanupExpiredSessions(db))
 		v1.POST("/maintenance/force-cleanup", ForceCleanupAllSessions(db))

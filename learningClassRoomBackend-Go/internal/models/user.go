@@ -82,7 +82,28 @@ func (s *Session) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// FriendRequest represents a pending friend request between two users
+// Message represents a private message between two users
+type Message struct {
+	ID         string     `gorm:"primaryKey" json:"id"`
+	FromUserID string     `gorm:"index" json:"from_user_id"`
+	ToUserID   string     `gorm:"index" json:"to_user_id"`
+	Content    string     `json:"content"`
+	IsRead     bool       `gorm:"default:false" json:"is_read"`
+	ReadAt     *time.Time `json:"read_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
+// BeforeCreate generates UUID for new messages
+func (m *Message) BeforeCreate(tx *gorm.DB) error {
+	if m.ID == "" {
+		m.ID = uuid.New().String()
+	}
+	if m.CreatedAt.IsZero() {
+		m.CreatedAt = time.Now()
+	}
+	return nil
+}
+
 type FriendRequest struct {
 	ID         string    `gorm:"primaryKey" json:"id"`
 	FromUserID string    `gorm:"column:from_user_id;index" json:"from_user_id"`

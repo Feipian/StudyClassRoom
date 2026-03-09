@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://dvqolx36s2ypm"]
+[gd_scene load_steps=8 format=3 uid="uid://b1b1u4y1p0yuh"]
 
 [ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://study_scene.gd" id="1_e6uks"]
 [ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_3r2ow"]

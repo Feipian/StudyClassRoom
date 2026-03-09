@@ -10,10 +10,12 @@ const STUDY_SCENE = preload("res://StudyScene/StudyScene.tscn")
 @onready var refresh_button: Button = $VBox/ButtonContainer/RefreshButton
 @onready var back_button: Button = $VBox/ButtonContainer/BackButton
 @onready var friends_button: Button = $VBox/ButtonContainer/FriendsButton
+@onready var chat_button: Button = $VBox/ButtonContainer/ChatButton
 @onready var ip_input: LineEdit = $VBox/ManualIPContainer/IPInput
 @onready var join_ip_button: Button = $VBox/ManualIPContainer/JoinIPButton
 @onready var port_input: LineEdit = $VBox/PortContainer/PortInput
 @onready var friends_panel_container: CenterContainer = $FriendsPanelContainer
+@onready var private_chat_panel_container: CenterContainer = $PrivateChatPanelContainer
 
 var selected_server_ip: String = ""
 var available_ips = []  # Start with empty list, discover servers dynamically
@@ -180,6 +182,10 @@ func _setup_client_view() -> void:
 	if not friends_button.pressed.is_connected(_on_friends_pressed):
 		friends_button.pressed.connect(_on_friends_pressed)
 		print("✓ Connected friends_button.pressed")
+	
+	if not chat_button.pressed.is_connected(_on_chat_pressed):
+		chat_button.pressed.connect(_on_chat_pressed)
+		print("✓ Connected chat_button.pressed")
 	
 	if not room_list.item_clicked.is_connected(_on_room_selected):
 		room_list.item_clicked.connect(_on_room_selected)
@@ -505,6 +511,16 @@ func _on_friends_pressed() -> void:
 			print("✓ Friends panel opened")
 		else:
 			print("✓ Friends panel closed")
+
+func _on_chat_pressed() -> void:
+	"""Open private chat panel"""
+	print("Chat button pressed")
+	if private_chat_panel_container:
+		private_chat_panel_container.visible = !private_chat_panel_container.visible
+		if private_chat_panel_container.visible:
+			print("✓ Private chat panel opened")
+		else:
+			print("✓ Private chat panel closed")
 
 func _on_start_pressed() -> void:
 	"""Start the game (server only)"""

@@ -503,12 +503,19 @@ func _create_friend_item(friend: Dictionary) -> PanelContainer:
 	sessions_label.text = "📚 " + str(friend.get("sessions", 0))
 	hbox.add_child(sessions_label)
 	
+	# Chat button
+	var chat_btn = Button.new()
+	chat_btn.text = "💬"
+	chat_btn.custom_minimum_size = Vector2(40, 0)
+	var friend_id = friend.get("id", "")
+	var friend_username = friend.get("username", "")
+	chat_btn.pressed.connect(_on_chat_friend.bindv([friend]))
+	hbox.add_child(chat_btn)
+	
 	# Remove button
 	var remove_btn = Button.new()
 	remove_btn.text = "✗"
 	remove_btn.custom_minimum_size = Vector2(40, 0)
-	var friend_id = friend.get("id", "")
-	var friend_username = friend.get("username", "")
 	remove_btn.pressed.connect(_on_remove_friend.bindv([friend_id, friend_username]))
 	hbox.add_child(remove_btn)
 	
@@ -518,6 +525,18 @@ func _on_friend_item_gui_input(friend: Dictionary, event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		print("Friend item clicked: ", friend.get("username", ""))
 		emit_signal("friend_selected", friend)
+
+func _on_chat_friend(friend: Dictionary) -> void:
+	"""Handle chat button click for a friend"""
+	print("💬 Chat button clicked for friend: ", friend.get("username", ""))
+	# Emit signal to open private chat with this friend
+	emit_signal("friend_selected", friend)
+	# Close the friends panel
+	#if get_parent():
+		#if get_parent().has_method("hide"):
+			#get_parent().hide()
+		#elif get_parent().has_method("queue_free"):
+			#pass  # Don't delete, just let it be
 
 func _update_friend_requests() -> void:
 	"""Update friend requests display with backend data"""
@@ -622,6 +641,13 @@ func _update_search_results(results: Array) -> void:
 		points_label.text = "⭐ " + str(user.get("points", 0))
 		hbox.add_child(points_label)
 		
+		# Chat button
+		var chat_btn = Button.new()
+		chat_btn.text = "💬"
+		chat_btn.custom_minimum_size = Vector2(40, 0)
+		chat_btn.pressed.connect(_on_chat_user.bindv([user]))
+		hbox.add_child(chat_btn)
+		
 		# Add button
 		var add_btn = Button.new()
 		add_btn.text = "➕ Add"
@@ -672,6 +698,14 @@ func _on_send_request(to_user_id: String, to_username: String) -> void:
 			return
 	
 	_send_friend_request(to_user_id, to_username)
+
+func _on_chat_user(user: Dictionary) -> void:
+	"""Handle chat button click for a user"""
+	print("💬 Chat button clicked for user: ", user.get("username", ""))
+	# Emit signal to open private chat with this user
+	emit_signal("friend_selected", user)
+	# Hide the friends panel
+	hide()
 
 func _on_remove_friend(friend_id: String, friend_username: String) -> void:
 	"""Remove a friend"""
@@ -766,6 +800,13 @@ func _update_all_users() -> void:
 		var points_label = Label.new()
 		points_label.text = "⭐ " + str(user.get("points", 0))
 		hbox.add_child(points_label)
+		
+		# Chat button
+		var chat_btn = Button.new()
+		chat_btn.text = "💬"
+		chat_btn.custom_minimum_size = Vector2(40, 0)
+		chat_btn.pressed.connect(_on_chat_user.bindv([user]))
+		hbox.add_child(chat_btn)
 		
 		# Add button
 		var add_btn = Button.new()

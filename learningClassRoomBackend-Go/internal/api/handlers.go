@@ -709,3 +709,250 @@ func ForceCleanupAllSessions(db *gorm.DB) echo.HandlerFunc {
 		})
 	}
 }
+
+// ============ CHAT/MESSAGE HANDLERS ============
+
+// SendMessage sends a private message to another user
+func SendMessage(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get sender ID from JWT context
+		senderID, ok := c.Get("user_id").(string)
+		if !ok || senderID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		// Parse request body
+		var req struct {
+			ToUserID string `json:"to_user_id" binding:"required"`
+			Content  string `json:"content" binding:"required,max=1000"`
+		}
+
+		if err := c.Bind(&req); err != nil {
+			log.Printf("❌ Invalid message request: %v", err)
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request data"})
+		}
+
+		// Validate recipient exists
+		var recipient models.User
+		if result := db.Where("id = ?", req.ToUserID).First(&recipient); result.Error != nil {
+			log.Printf("❌ Recipient not found: %s", req.ToUserID)
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Recipient not found"})
+		}
+
+		// Prevent sending message to self
+		if senderID == req.ToUserID {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Cannot send message to yourself"})
+		}
+
+		// Create message
+		message := models.Message{
+			FromUserID: senderID,
+			ToUserID:   req.ToUserID,
+			Content:    req.Content,
+			IsRead:     false,
+		}
+
+		if result := db.Create(&message); result.Error != nil {
+			log.Printf("❌ Failed to save message: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to send message"})
+		}
+
+		log.Printf("💬 Message sent from %s to %s (ID: %s)", senderID, req.ToUserID, message.ID)
+		return c.JSON(http.StatusCreated, map[string]interface{}{
+			"message": "Message sent successfully",
+			"data":    message,
+		})
+	}
+}
+
+// GetMessages retrieves chat history with a specific user
+func GetMessages(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT
+		userID, ok := c.Get("user_id").(string)
+		if !ok || userID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		// Get other user ID from URL parameter
+		otherUserID := c.Param("user_id")
+		if otherUserID == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "user_id parameter required"})
+		}
+
+		// Get limit and offset from query parameters
+		limit := 50
+		offset := 0
+		if l := c.QueryParam("limit"); l != "" {
+			fmt.Sscanf(l, "%d", &limit)
+		}
+		if o := c.QueryParam("offset"); o != "" {
+			fmt.Sscanf(o, "%d", &offset)
+		}
+
+		// Retrieve messages (both directions)
+		var messages []models.Message
+		result := db.Where(
+			"(from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)",
+			userID, otherUserID, otherUserID, userID,
+		).
+			Order("created_at DESC").
+			Limit(limit).
+			Offset(offset).
+			Find(&messages)
+
+		if result.Error != nil {
+			log.Printf("❌ Failed to retrieve messages: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to retrieve messages"})
+		}
+
+		// Reverse to get chronological order
+		for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+			messages[i], messages[j] = messages[j], messages[i]
+		}
+
+		log.Printf("📧 Retrieved %d messages between %s and %s", len(messages), userID, otherUserID)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"data":  messages,
+			"count": len(messages),
+		})
+	}
+}
+
+// GetConversations retrieves list of users you have conversations with
+func GetConversations(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT
+		userID, ok := c.Get("user_id").(string)
+		if !ok || userID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		// Find all unique users we've messaged with
+		var conversations []struct {
+			OtherUserID string
+			Username    string
+			LastMessage string
+			LastTime    time.Time
+			UnreadCount int
+		}
+
+		// Get distinct users from messages (both as sender and recipient)
+		result := db.Model(&models.Message{}).
+			Select(
+				"CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END as other_user_id",
+				userID,
+			).
+			Distinct("other_user_id").
+			Find(&conversations)
+
+		if result.Error != nil && result.Error != gorm.ErrRecordNotFound {
+			log.Printf("❌ Failed to retrieve conversations: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to retrieve conversations"})
+		}
+
+		// Get details for each conversation
+		type ConversationDetail struct {
+			OtherUserID string    `json:"other_user_id"`
+			Username    string    `json:"username"`
+			LastMessage string    `json:"last_message"`
+			LastTime    time.Time `json:"last_time"`
+			UnreadCount int       `json:"unread_count"`
+		}
+
+		var details []ConversationDetail
+		for _, conv := range conversations {
+			var user models.User
+			db.Where("id = ?", conv.OtherUserID).First(&user)
+
+			var lastMsg models.Message
+			db.Where(
+				"(from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?)",
+				userID, conv.OtherUserID, conv.OtherUserID, userID,
+			).Order("created_at DESC").First(&lastMsg)
+
+			var unreadCount int64
+			db.Model(&models.Message{}).
+				Where("from_user_id = ? AND to_user_id = ? AND is_read = false", conv.OtherUserID, userID).
+				Count(&unreadCount)
+
+			details = append(details, ConversationDetail{
+				OtherUserID: conv.OtherUserID,
+				Username:    user.Username,
+				LastMessage: lastMsg.Content,
+				LastTime:    lastMsg.CreatedAt,
+				UnreadCount: int(unreadCount),
+			})
+		}
+
+		log.Printf("📋 Retrieved %d conversations for user %s", len(details), userID)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"data":  details,
+			"count": len(details),
+		})
+	}
+}
+
+// MarkMessagesAsRead marks messages as read
+func MarkMessagesAsRead(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT
+		userID, ok := c.Get("user_id").(string)
+		if !ok || userID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		// Get sender ID from URL parameter
+		senderID := c.Param("user_id")
+		if senderID == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "user_id parameter required"})
+		}
+
+		// Mark messages as read
+		now := time.Now()
+		result := db.Model(&models.Message{}).
+			Where("from_user_id = ? AND to_user_id = ? AND is_read = false", senderID, userID).
+			Updates(map[string]interface{}{
+				"is_read": true,
+				"read_at": &now,
+			})
+
+		if result.Error != nil {
+			log.Printf("❌ Failed to mark messages as read: %v", result.Error)
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to mark messages as read"})
+		}
+
+		log.Printf("✅ Marked %d messages as read for user %s", result.RowsAffected, userID)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"message": "Messages marked as read",
+			"updated": result.RowsAffected,
+		})
+	}
+}
+
+// GetUnreadCount returns count of unread messages
+func GetUnreadCount(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		// Get current user ID from JWT
+		userID, ok := c.Get("user_id").(string)
+		if !ok || userID == "" {
+			log.Println("❌ Could not extract user_id from context")
+			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Unauthorized"})
+		}
+
+		// Count unread messages
+		var unreadCount int64
+		db.Model(&models.Message{}).
+			Where("to_user_id = ? AND is_read = false", userID).
+			Count(&unreadCount)
+
+		log.Printf("📬 User %s has %d unread messages", userID, unreadCount)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"unread_count": unreadCount,
+		})
+	}
+}
