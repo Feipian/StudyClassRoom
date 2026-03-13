@@ -308,7 +308,7 @@ func _on_users_fetched(_result: int, response_code: int, body: PackedByteArray) 
 
 
 ## Send friend request to backend
-func _send_friend_request(to_user_id: String, to_username: String) -> void:
+func _send_friend_request(currentUserName ,to_user_id: String, to_username: String) -> void:
 	"""Send friend request to backend"""
 	if http_request == null:
 		http_request = HTTPRequest.new()
@@ -321,7 +321,8 @@ func _send_friend_request(to_user_id: String, to_username: String) -> void:
 	]
 	
 	var request_data = {
-		"recipient_id": to_user_id
+		"recipient_id": to_user_id,
+		"from_user_name": currentUserName
 	}
 	
 	var body_str = JSON.stringify(request_data)
@@ -697,7 +698,7 @@ func _on_send_request(to_user_id: String, to_username: String) -> void:
 			search_input.clear()
 			return
 	
-	_send_friend_request(to_user_id, to_username)
+	_send_friend_request(current_username, to_user_id, to_username)
 
 func _on_chat_user(user: Dictionary) -> void:
 	"""Handle chat button click for a user"""

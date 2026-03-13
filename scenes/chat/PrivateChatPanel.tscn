@@ -50,12 +50,15 @@ layout_mode = 2
 size_flags_vertical = 0
 theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 16
-text = "Conversations"
+text = "👥 Friends"
 
-[node name="ItemList" type="ItemList" parent="VBoxContainer/HBoxContainer/ConversationList"]
+[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer/HBoxContainer/ConversationList"]
 layout_mode = 2
 size_flags_vertical = 3
-allow_rmb_select = true
+
+[node name="FriendsVBox" type="VBoxContainer" parent="VBoxContainer/HBoxContainer/ConversationList/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="ChatArea" type="VBoxContainer" parent="VBoxContainer/HBoxContainer"]
 custom_minimum_size = Vector2(400, 0)

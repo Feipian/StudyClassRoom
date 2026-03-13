@@ -5,13 +5,14 @@ extends PanelContainer
 # Signals
 signal panel_closed
 
-@onready var conversation_list = $VBoxContainer/HBoxContainer/ConversationList/ItemList
+@onready var friends_vbox = $VBoxContainer/HBoxContainer/ConversationList/ScrollContainer/FriendsVBox
 @onready var message_scroll = $VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/ScrollContainer
 @onready var message_container = $VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/ScrollContainer/MessagesVBox
 @onready var message_input = $VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/HBoxContainer/MessageInput
 @onready var send_button = $VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/HBoxContainer/SendButton
 @onready var unread_label = $VBoxContainer/UnreadLabel
 @onready var close_button = $VBoxContainer/HBoxContainer/ChatArea/CloseButton
+@onready var chat_header = $VBoxContainer/HBoxContainer/ChatArea/ChatHeader
 
 var private_chat_system: Node
 var current_selected_user: Dictionary = {}
@@ -19,6 +20,7 @@ var conversations: Array = []
 
 # Preload message bubble scene for reusability
 var message_bubble_scene = preload("res://scenes/chat/MessageBubble.tscn")
+var friend_item_scene = preload("res://scenes/chat/FriendChatItem.tscn")
 
 
 func _ready() -> void:
@@ -27,7 +29,7 @@ func _ready() -> void:
 	# Verify UI nodes exist (debug the hierarchy)
 	print("DEBUG: send_button = ", send_button)
 	print("DEBUG: message_input = ", message_input)
-	print("DEBUG: conversation_list = ", conversation_list)
+	print("DEBUG: friends_vbox = ", friends_vbox)
 	print("DEBUG: message_scroll = ", message_scroll)
 	print("DEBUG: unread_label = ", unread_label)
 	print("DEBUG: close_button = ", close_button)
@@ -68,11 +70,6 @@ func _ready() -> void:
 	else:
 		print("⚠️ WARNING: message_input is null!")
 	
-	if conversation_list:
-		conversation_list.item_selected.connect(_on_conversation_selected)
-	else:
-		print("⚠️ WARNING: conversation_list is null!")
-	
 	# Load conversations on startup
 	await get_tree().process_frame
 	_load_conversations()
@@ -97,6 +94,13 @@ func set_current_user(friend: Dictionary) -> void:
 	var friend_username = friend.get("username", "Unknown")
 	
 	print("💬 Chat with: ", friend_username, " (ID: ", friend_user_id, ")")
+	
+	# Update chat header to show the friend's name with avatar
+	if chat_header:
+		chat_header.text = "👤 💬 Chat with " + friend_username
+		print("✓ Updated chat header: ", chat_header.text)
+	else:
+		print("⚠️ WARNING: chat_header is null!")
 	
 	# Clear messages (with null check)
 	if message_container:
@@ -123,15 +127,19 @@ func set_current_user(friend: Dictionary) -> void:
 
 
 func _on_conversations_loaded(convs: Array) -> void:
+	"""Display list of friends to chat with"""
 	print("📋 Conversations loaded: ", convs.size())
 	if convs.size() == 0:
 		print("⚠️ No conversations found!")
 		return
 	
 	conversations = convs
-	conversation_list.clear()
 	
-	# Add each conversation to the list
+	# Clear existing friend items
+	for child in friends_vbox.get_children():
+		child.queue_free()
+	
+	# Add each conversation as a friend item
 	for conv in conversations:
 		print("  DEBUG Conv: ", conv)
 		var username = conv.get("username", "Unknown")
@@ -141,43 +149,86 @@ func _on_conversations_loaded(convs: Array) -> void:
 		
 		print("    - Username: %s, Unread: %d, UserID: %s" % [username, unread, other_user_id])
 		
-		# Create display text
-		var display_text = username
-		if unread > 0:
-			display_text += " 🔴 (%d)" % unread
-		
-		conversation_list.add_item(display_text)
-		# Store user_id in metadata
-		conversation_list.set_item_metadata(conversation_list.item_count - 1, other_user_id)
+		# Create and add friend item
+		var friend_item = _create_friend_item(username, last_msg, unread, conv)
+		friends_vbox.add_child(friend_item)
 
 
-## Load messages when conversation selected
-func _on_conversation_selected(index: int) -> void:
-	if index < 0 or index >= conversations.size():
-		return
+## Create a visual friend item for the conversation list
+func _create_friend_item(username: String, last_message: String, unread: int, conversation: Dictionary) -> PanelContainer:
+	var item = friend_item_scene.instantiate()
 	
-	var conv = conversations[index]
-	current_selected_user = conv
+	# Set the labels
+	var username_label = item.get_node("HBoxContainer/VBoxContainer/UsernameLabel")
+	var last_msg_label = item.get_node("HBoxContainer/VBoxContainer/LastMessageLabel")
+	var unread_badge = item.get_node("HBoxContainer/UnreadBadge")
 	
-	var user_id = conv.get("other_user_id")
-	var username = conv.get("username", "Unknown")
+	username_label.text = username
+	last_msg_label.text = last_message if last_message else "No messages yet"
 	
-	print("💬 Loading chat with: ", username)
+	# Show unread badge if there are unread messages
+	if unread > 0:
+		unread_badge.text = "🔴 " + str(unread)
+	else:
+		unread_badge.visible = false
 	
-	# Clear previous messages
-	for child in message_container.get_children():
-		child.queue_free()
+	# Make it clickable - create an invisible button overlay
+	var button = Button.new()
+	button.modulate = Color.TRANSPARENT
+	button.custom_minimum_size = Vector2(230, 50)
+	item.add_child(button)
 	
-	message_input.clear()
+	# Connect button press to open this conversation
+	button.pressed.connect(func():
+		_open_conversation(conversation)
+	)
 	
-	# Load messages for this conversation
-	private_chat_system.load_messages(user_id)
+	return item
+
+
+## Open a conversation with a friend from the list
+func _open_conversation(conversation: Dictionary) -> void:
+	current_selected_user = conversation
+	
+	# Get user ID from conversation
+	var friend_user_id = conversation.get("other_user_id", 
+		conversation.get("user_id", 
+		conversation.get("id", "")))
+	var friend_username = conversation.get("username", "Unknown")
+	
+	print("💬 Opening chat with: ", friend_username, " (ID: ", friend_user_id, ")")
+	
+	# Update chat header
+	if chat_header:
+		chat_header.text = "👤 💬 Chat with " + friend_username
+	
+	# Clear messages
+	if message_container:
+		for child in message_container.get_children():
+			child.queue_free()
+	
+	# Clear input
+	if message_input:
+		message_input.clear()
+	
+	# Load messages for this friend
+	if friend_user_id != "":
+		if private_chat_system:
+			private_chat_system.load_messages(friend_user_id)
+			print("✓ Loading messages for user ID: ", friend_user_id)
+		else:
+			print("⚠️ private_chat_system is null!")
+	else:
+		print("⚠️ Friend user_id is empty!")
 
 
 func _on_messages_loaded(messages: Array) -> void:
 	print("📧 Messages loaded: ", messages.size())
+	if messages.size() == 0:
+		print("⚠️ No messages found!")
+		return
 	
-	# Clear existing messages
+	# Clear previous messages
 	for child in message_container.get_children():
 		child.queue_free()
 	
@@ -217,7 +268,7 @@ func _on_send_pressed() -> void:
 
 
 ## Send message when Enter key pressed
-func _on_message_input_submitted(new_text: String) -> void:
+func _on_message_input_submitted(_new_text: String) -> void:
 	_send_message()
 
 
@@ -232,8 +283,17 @@ func _send_message() -> void:
 		print("⚠️ No conversation selected")
 		return
 	
-	var to_user_id = current_selected_user.get("other_user_id", "")
-	print("📤 Sending message: ", message_text)
+	# Try multiple key names since different sources use different names
+	var to_user_id = current_selected_user.get("other_user_id", 
+		current_selected_user.get("user_id", 
+		current_selected_user.get("id", "")))
+	
+	if to_user_id.is_empty():
+		print("⚠️ ERROR: Could not find user ID in current_selected_user!")
+		print("   Available keys: ", current_selected_user.keys())
+		return
+	
+	print("📤 Sending message to user ID: ", to_user_id, " - ", message_text)
 	
 	# Send via private chat system
 	private_chat_system.send_message(to_user_id, message_text)
@@ -244,7 +304,15 @@ func _on_message_sent() -> void:
 	print("✅ Message sent! Reloading...")
 	# Reload conversation to show sent message
 	if not current_selected_user.is_empty():
-		private_chat_system.load_messages(current_selected_user.get("other_user_id"))
+		# Try multiple key names since different sources use different names
+		var user_id = current_selected_user.get("other_user_id", 
+			current_selected_user.get("user_id", 
+			current_selected_user.get("id", "")))
+		
+		if not user_id.is_empty():
+			private_chat_system.load_messages(user_id)
+		else:
+			print("⚠️ ERROR: Could not find user ID to reload messages")
 
 
 func _on_unread_count_updated(count: int) -> void:

@@ -69,5 +69,12 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 		// Maintenance routes (no auth required - can be called manually)
 		v1.POST("/maintenance/cleanup-sessions", CleanupExpiredSessions(db))
 		v1.POST("/maintenance/force-cleanup", ForceCleanupAllSessions(db))
+
+		// Debug routes (no auth required - for testing)
+		debug := v1.Group("/debug")
+		{
+			debug.GET("/schema", GetDatabaseSchema(db))       // Get complete database schema
+			debug.GET("/status", GetDatabaseStatus(db))       // Get database initialization status
+		}
 	}
 }

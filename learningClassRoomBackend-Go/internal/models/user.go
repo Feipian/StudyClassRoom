@@ -105,12 +105,14 @@ func (m *Message) BeforeCreate(tx *gorm.DB) error {
 }
 
 type FriendRequest struct {
-	ID         string    `gorm:"primaryKey" json:"id"`
-	FromUserID string    `gorm:"column:from_user_id;index" json:"from_user_id"`
-	ToUserID   string    `gorm:"column:to_user_id;index" json:"to_user_id"`
-	Status     string    `gorm:"default:pending" json:"status"` // pending, accepted, declined
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID           string    `gorm:"primaryKey" json:"id"`
+	FromUserID   string    `gorm:"column:from_user_id;index" json:"from_user_id"`
+	ToUserID     string    `gorm:"column:to_user_id;index" json:"to_user_id"`
+	FromUserName string    `gorm:"column:from_user_name;type:varchar(255)" json:"from_user_name"` // ✅ Added type specification
+	Status       string    `gorm:"default:pending" json:"status"`                                 // pending, accepted, declined
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	FromUser     *User     `gorm:"foreignKey:FromUserID" json:"from_user"`                        // ✅ Relationship to User who sent request
 }
 
 // BeforeCreate generates UUID for new friend requests

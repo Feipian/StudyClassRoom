@@ -98,7 +98,7 @@ func LoginUser(db *gorm.DB) echo.HandlerFunc {
 			// Check if session has expired
 			if time.Now().Before(existingSession.ExpiresAt) {
 				// Session still valid
-				log.Printf("⚠️ BLOCKED: User %s already logged in from another device (Session ID: %s)", user.Username, existingSession.ID)
+				log.Printf("⚠️ BLOCKED: User %s already logged in from another device (Session ID: %s)", user.Username, existingSession.UserID)
 				return c.JSON(http.StatusConflict, map[string]string{"error": "This account is already logged in from another device. Please logout first."})
 			} else {
 				// Session has expired, mark it as logged_out and allow new login
@@ -396,8 +396,28 @@ func GetUserFriends(db *gorm.DB) echo.HandlerFunc {
 
 		log.Printf("✅ Retrieved %d friends for user: %s", len(friends), currentUserID)
 
+		// Return friends with their details
+		type FriendResponse struct {
+			ID       string `json:"id"`
+			Username string `json:"username"`
+			Email    string `json:"email"`
+			Points   int    `json:"points"`
+			Sessions int    `json:"sessions"`
+		}
+
+		var response []FriendResponse
+		for _, friend := range friends {
+			response = append(response, FriendResponse{
+				ID:       friend.ID,
+				Username: friend.Username,
+				Email:    friend.Email,
+				Points:   friend.Points,
+				Sessions: friend.Sessions,
+			})
+		}
+
 		return c.JSON(http.StatusOK, map[string]interface{}{
-			"data": friends,
+			"data": response,
 		})
 	}
 }
@@ -415,7 +435,7 @@ func GetFriendRequests(db *gorm.DB) echo.HandlerFunc {
 
 		// Get all pending requests TO current user (requests they received)
 		var requests []models.FriendRequest
-		if err := db.Where("to_user_id = ? AND status = ?", currentUserID, "pending").Find(&requests).Error; err != nil {
+		if err := db.Preload("FromUser").Where("to_user_id = ? AND status = ?", currentUserID, "pending").Find(&requests).Error; err != nil {
 			log.Printf("❌ Error fetching friend requests: %v", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to fetch requests"})
 		}
@@ -442,6 +462,12 @@ func SendFriendRequest(db *gorm.DB) echo.HandlerFunc {
 		var req map[string]string
 		if err := c.Bind(&req); err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Invalid request"})
+		}
+
+		// get the userName who is sending the request
+		userNameFrom := req["from_user_name"] // ✅ CORRECT - matches the model
+		if userNameFrom == "" {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "user_Name_from required"})
 		}
 
 		recipientID := req["recipient_id"]
@@ -473,9 +499,10 @@ func SendFriendRequest(db *gorm.DB) echo.HandlerFunc {
 
 		// Create new friend request
 		friendRequest := models.FriendRequest{
-			FromUserID: currentUserID,
-			ToUserID:   recipientID,
-			Status:     "pending",
+			FromUserName: userNameFrom,
+			FromUserID:   currentUserID,
+			ToUserID:     recipientID,
+			Status:       "pending",
 		}
 
 		if err := db.Create(&friendRequest).Error; err != nil {

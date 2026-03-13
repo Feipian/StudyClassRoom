@@ -15,6 +15,9 @@ COPY . .
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -o classroom-server ./cmd/server/main.go
 
+# Verify binary was created
+RUN ls -la /app/classroom-server
+
 # Runtime stage
 FROM alpine:latest
 
@@ -26,6 +29,9 @@ RUN apk --no-cache add ca-certificates
 # Copy the binary from builder
 COPY --from=builder /app/classroom-server .
 
+# Verify binary was copied
+RUN ls -la /app/classroom-server
+
 # Copy .env file
 COPY .env .
 
@@ -34,8 +40,8 @@ EXPOSE 8080
 
 # Set environment variables (these can be overridden)
 ENV PORT=8080
-ENV DATABASE_PATH=./classroom.db
+ENV DB_PATH=/app/cmd/server/classroom.db
 ENV JWT_SECRET=your-super-secret-jwt-key-change-this-in-production-to-at-least-32-chars
 
 # Run the application
-CMD ["./classroom-server"]
+CMD ["/bin/sh", "-c", "/app/classroom-server"]
