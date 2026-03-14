@@ -11,23 +11,31 @@ var is_from_you: bool = false
 func setup_message(content: String, timestamp: String, from_you: bool) -> void:
 	is_from_you = from_you
 	
-	# Set content
-	message_label.text = content
-	timestamp_label.text = timestamp
+	# Wait for @onready to initialize if needed
+	await ready
 	
+	# Set content
+	if message_label:
+		message_label.text = content
+	if timestamp_label:
+		timestamp_label.text = timestamp
 	# Style and align based on sender
 	if from_you:
 		# Right-aligned for "You" messages
-		message_label.horizontal_alignment = 2  # RIGHT
-		timestamp_label.horizontal_alignment = 2  # RIGHT
+		if message_label:
+			message_label.horizontal_alignment = 2  # RIGHT
+		if timestamp_label:
+			timestamp_label.horizontal_alignment = 2  # RIGHT
 		
 		# Use theme for "You" style (cyan background)
 		add_theme_color_override("panel_bg_color", Color(0.1, 0.4, 0.6, 0.8))  # Dark cyan
 		add_theme_color_override("border_color", Color(0, 0.8, 1, 1))  # Bright cyan border
 	else:
 		# Left-aligned for other user messages
-		message_label.horizontal_alignment = 0  # LEFT
-		timestamp_label.horizontal_alignment = 0  # LEFT
+		if message_label:
+			message_label.horizontal_alignment = 0  # LEFT
+		if timestamp_label:
+			timestamp_label.horizontal_alignment = 0  # LEFT
 		
 		# Use theme for other user style (gray background)
 		add_theme_color_override("panel_bg_color", Color(0.3, 0.3, 0.3, 0.8))  # Dark gray
