@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://b4wnib01fvlj"]
 
-[ext_resource type="Script" path="res://FriendItem.gd" id="1_item"]
+[ext_resource type="Script" path="res://scripts/ui/FriendItem.gd" id="1_item"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bg"]
 bg_color = Color(0.2, 0.2, 0.2, 1)

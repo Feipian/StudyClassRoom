@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3 uid="uid://cobfb7h8yuvvb"]
 
-[ext_resource type="Script" uid="uid://c2wwoskjuyv8x" path="res://lobby_ui.gd" id="1_abcde"]
-[ext_resource type="PackedScene" uid="uid://d0ifjp7q6ir61" path="res://FriendsPanel.tscn" id="2_friends"]
+[ext_resource type="Script" uid="uid://c2wwoskjuyv8x" path="res://scripts/ui/lobby_ui.gd" id="1_abcde"]
+[ext_resource type="PackedScene" uid="uid://d0ifjp7q6ir61" path="res://scenes/friends/FriendsPanel.tscn" id="2_friends"]
 [ext_resource type="PackedScene" uid="uid://c8wqp3m4dvc" path="res://scenes/chat/PrivateChatPanel.tscn" id="3_chat"]
 
 [node name="Lobby" type="Control"]

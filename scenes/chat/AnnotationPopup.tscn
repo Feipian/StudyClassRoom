@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://cjbhojuk7fd3i"]
 
-[ext_resource type="Script" uid="uid://467dp368kkoi" path="res://AnnotationPopup.gd" id="1_anot"]
+[ext_resource type="Script" uid="uid://467dp368kkoi" path="res://scripts/ui/AnnotationPopup.gd" id="1_anot"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_popup"]
 bg_color = Color(0.1, 0.1, 0.1, 0.85)

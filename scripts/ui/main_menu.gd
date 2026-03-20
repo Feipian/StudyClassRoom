@@ -95,7 +95,8 @@ func _process(_delta: float) -> void:
 		current_selection = (current_selection -1 + 4 ) % 4
 		set_current_selection(current_selection)
 	if Input.is_action_just_pressed("ui_accept"):
-		SoundManager.play_sound(CLICK_SOUND)
+		if CLICK_SOUND:
+			SoundManager.play_sound(CLICK_SOUND)
 		match current_selection:
 			0:
 				_on_start_pressed()

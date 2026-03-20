@@ -43,6 +43,7 @@ func show_movement_warning(penalty: int, expected: int) -> void:
 	
 	# Update title and text to show warning
 	title_label.text = "⚠️ WARNING - Movement Detected!"
+	annotation_text_edit.clear()
 	annotation_text_edit.text = "You moved during study!\n\n💰 Reward Cost: -%d points\n📊 Expected Reward: %d points\n\n✓ Continue moving and cost the reward\n✕ Stop moving to save points" % [penalty, expected]
 	annotation_text_edit.editable = false
 	
@@ -65,6 +66,7 @@ func _show_notes_mode() -> void:
 	cancel_button.text = "✕ Close"
 	
 	# Load any existing annotation for this session
+	annotation_text_edit.clear()
 	if annotations.has(current_session_id):
 		annotation_text_edit.text = annotations[current_session_id]
 	else:

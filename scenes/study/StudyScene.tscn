@@ -1,16 +1,16 @@
 [gd_scene load_steps=8 format=3 uid="uid://dvqolx36s2ypm"]
 
-[ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://study_scene.gd" id="1_e6uks"]
-[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_3r2ow"]
+[ext_resource type="Script" uid="uid://cu0na6i553vr" path="res://scenes/study/study_scene.gd" id="1_e6uks"]
+[ext_resource type="FontFile" uid="uid://w08mqfp7xb6k" path="res://textTTF/Tanker-Regular.ttf" id="2_3r2ow"]
 [ext_resource type="Script" uid="uid://bujcnlsl3w54s" path="res://StudyScene/desk_area.gd" id="3_o8qqy"]
-[ext_resource type="Script" uid="uid://by6hrvh1ylwad" path="res://study_logic.gd" id="4_1k1js"]
+[ext_resource type="Script" uid="uid://dvaa6e0bdmvlk" path="res://scripts/systems/study_logic.gd" id="4_1k1js"]
 [ext_resource type="Script" uid="uid://u845huvsfgud" path="res://StudyScene/ChatUI.gd" id="5_chatui"]
 [ext_resource type="PackedScene" uid="uid://cjbhojuk7fd3i" path="res://AnnotationPopup.tscn" id="6_annotation"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_wg6uv"]
 size = Vector2(72.5, 59.5)
 
-[node name="StudyScene" type="Node2D"]
+[node name="StudyScene2" type="Node2D"]
 script = ExtResource("1_e6uks")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]

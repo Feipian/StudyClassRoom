@@ -15,16 +15,29 @@ signal panel_closed
 @onready var chat_header = $VBoxContainer/HBoxContainer/ChatArea/ChatHeader
 
 var private_chat_system: Node
+var avatar_manager: Node
 var current_selected_user: Dictionary = {}
 var conversations: Array = []
+#var _refresh_timer: Timer = null
+# For receive the message
+var socket = WebSocketPeer.new()
+var url = "ws://studyRoom:25537"
 
 # Preload message bubble scene for reusability
 var message_bubble_scene = preload("res://scenes/chat/MessageBubble.tscn")
 var friend_item_scene = preload("res://scenes/chat/FriendChatItem.tscn")
 
+# signals
+signal messages_loaded(messages: Array)
+
 
 func _ready() -> void:
+	# Connect to message receive websocket
+	socket.connect_to_url(url)
 	print("💬 ChatPanel initialized")
+	
+	# Initialize avatar manager
+	avatar_manager = AvatarManager.new()
 	
 	# Verify UI nodes exist (debug the hierarchy)
 	print("DEBUG: send_button = ", send_button)
@@ -73,6 +86,14 @@ func _ready() -> void:
 	# Load conversations on startup
 	await get_tree().process_frame
 	_load_conversations()
+
+	## Start refresh timer (polling every 2 seconds)
+	#_refresh_timer = Timer.new()
+	#_refresh_timer.wait_time = 2.0
+	#_refresh_timer.one_shot = false
+	#_refresh_timer.autostart = true
+	#_refresh_timer.timeout.connect(_on_refresh_timer_timeout)
+	#add_child(_refresh_timer)
 
 
 ## Load and display conversations
@@ -166,6 +187,12 @@ func _create_friend_item(username: String, last_message: String, unread: int, co
 	username_label.text = username
 	last_msg_label.text = last_message if last_message else "No messages yet"
 	
+	# Add avatar
+	var avatar = avatar_manager.get_avatar_label(username, 40)
+	var hbox = item.get_node("HBoxContainer")
+	hbox.add_child(avatar)
+	hbox.move_child(avatar, 0)  # Move to front
+	
 	# Show unread badge if there are unread messages
 	if unread > 0:
 		unread_badge.text = "🔴 " + str(unread)
@@ -240,6 +267,14 @@ func _on_messages_loaded(messages: Array) -> void:
 		var from_user_id = msg.get("from_user_id", "")
 		var content = msg.get("content", "")
 		var timestamp = msg.get("created_at", "")
+		# Prefer the convenience field `from_username` if present (added by PrivateChatSystem),
+		# otherwise look for a nested from_user object.
+		var from_username = msg.get("from_username", "")
+		if from_username == "":
+			if msg.has("from_user") and msg.get("from_user"):
+				from_username = msg.get("from_user", {}).get("username", "Unknown")
+			else:
+				from_username = "Unknown"
 		var is_from_you = (from_user_id == current_user_id)
 		
 		# Format timestamp
@@ -252,7 +287,7 @@ func _on_messages_loaded(messages: Array) -> void:
 		
 		# Create message bubble
 		var bubble = message_bubble_scene.instantiate()
-		bubble.setup_message(content, time_text, is_from_you)
+		bubble.setup_message(content, time_text, is_from_you, from_username)
 		message_container.add_child(bubble)
 	
 	# Scroll to bottom
@@ -329,7 +364,42 @@ func _on_close_pressed() -> void:
 	visible = false
 	panel_closed.emit()
 
+
 ## Auto-refresh conversations every 5 seconds
 func _process(_delta: float) -> void:
+	socket.poll()
+	var state = socket.get_ready_state()
+	if state == WebSocketPeer.STATE_OPEN:
+		while socket.get_available_packet_count() > 0:
+			_on_data_received(socket.get_packet().get_string_from_utf8())
+			
 	# Could add auto-refresh here if desired
 	pass
+
+func _on_data_received(data_string: String):
+	var json = JSON.parse_string(data_string)
+	
+	# If the message is a new private message
+	if json.type == "new_message":
+		# Check if this message is from the person we are currently talking to
+		# (You might need to pass this info from the UI to the System)
+		messages_loaded.emit([json.message_data])
+		
+		
+		# Note: You'd want to append this, not overwrite, 
+		# using the optimization I mentioned in the previous reply.
+
+#func _on_refresh_timer_timeout() -> void:
+	#"""Periodic refresh: update unread count and reload current conversation if open."""
+	## Refresh unread count for badge
+	#if private_chat_system:
+		#private_chat_system.get_unread_count()
+#
+	## If a conversation is currently open, reload its messages so incoming
+	## messages appear for the recipient without manual refresh.
+	#if not current_selected_user.is_empty():
+		#var user_id = current_selected_user.get("other_user_id",
+			#current_selected_user.get("user_id",
+			#current_selected_user.get("id", "")))
+		#if user_id and user_id != "":
+			#private_chat_system.load_messages(user_id)

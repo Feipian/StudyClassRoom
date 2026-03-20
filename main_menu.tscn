@@ -1,8 +1,8 @@
 [gd_scene load_steps=4 format=3 uid="uid://cyi31sgwo4opo"]
 
-[ext_resource type="Script" uid="uid://ixnqiij4qy37" path="res://main_menu.gd" id="1_06t4h"]
-[ext_resource type="FontFile" uid="uid://hn2anykdvo4n" path="res://textTTF/Tanker-Regular.ttf" id="2_7vrkn"]
-[ext_resource type="Texture2D" uid="uid://dbfkv4yt41ue7" path="res://asset/ChatGPT Image Jan 24, 2026, 04_01_36 PM.png" id="2_fu7sn"]
+[ext_resource type="Script" uid="uid://0eakxk7h0g2f" path="res://scripts/ui/main_menu.gd" id="1_06t4h"]
+[ext_resource type="FontFile" uid="uid://w08mqfp7xb6k" path="res://textTTF/Tanker-Regular.ttf" id="2_7vrkn"]
+[ext_resource type="Texture2D" uid="uid://dp2rn3r6asfwk" path="res://asset/ChatGPT Image Jan 24, 2026, 04_01_36 PM.png" id="2_fu7sn"]
 
 [node name="Main Menu" type="Node2D"]
 script = ExtResource("1_06t4h")

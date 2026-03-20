@@ -33,7 +33,8 @@ var pending_requests: Dictionary = {}  # Track pending API requests
 
 func _ready() -> void:
 	# Get reference to CloudAuthSystem
-	cloud_auth = get_node_or_null("/root/CloudAuthSystem")
+	cloud_auth = CloudAuthSystem
+	
 	if cloud_auth == null:
 		print("❌ ERROR: CloudAuthSystem not found!")
 		return
@@ -375,7 +376,7 @@ func _remove_friend_from_backend(friend_id: String, friend_username: String) -> 
 	http_request.request(url, headers, HTTPClient.METHOD_DELETE)
 
 
-func _on_friend_removed(_result: int, response_code: int, body: PackedByteArray, friend_username: String) -> void:
+func _on_friend_removed(_result: int, response_code: int, _body: PackedByteArray, friend_username: String) -> void:
 	"""Handle friend removal response"""
 	if response_code == 200:
 		print("✅ Friend removed: ", friend_username)
@@ -406,7 +407,7 @@ func _accept_friend_request_on_backend(request_id: String, from_username: String
 	http_request.request(url, headers, HTTPClient.METHOD_POST)
 
 
-func _on_request_accepted(_result: int, response_code: int, body: PackedByteArray, from_username: String) -> void:
+func _on_request_accepted(_result: int, response_code: int, _body: PackedByteArray, from_username: String) -> void:
 	"""Handle friend request accept response"""
 	if response_code == 200:
 		print("✅ Friend request from ", from_username, " accepted!")
@@ -437,7 +438,7 @@ func _decline_friend_request_on_backend(request_id: String, from_username: Strin
 	http_request.request(url, headers, HTTPClient.METHOD_POST)
 
 
-func _on_request_declined(_result: int, response_code: int, body: PackedByteArray, from_username: String) -> void:
+func _on_request_declined(_result: int, response_code: int, _body: PackedByteArray, from_username: String) -> void:
 	"""Handle friend request decline response"""
 	if response_code == 200:
 		print("✅ Friend request from ", from_username, " declined!")

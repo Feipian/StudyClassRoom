@@ -3,7 +3,6 @@ extends Node
 ## PrivateChatSystem - Handles private messaging via backend API
 ## Integrates with CloudAuthSystem for authentication
 
-signal message_received(from_user: Dictionary, message: String)
 signal messages_loaded(messages: Array)
 signal conversations_loaded(conversations: Array)
 signal unread_count_updated(count: int)
@@ -97,13 +96,22 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 		# Convert to local format
 		current_messages.clear()
 		for msg in messages_data:
+			# Preserve nested from_user object if the backend provides it so the UI
+			# can show the sender's username without extra lookups.
+			var from_user_obj = msg.get("from_user", null)
+			var from_username = ""
+			if from_user_obj and typeof(from_user_obj) == TYPE_DICTIONARY:
+				from_username = from_user_obj.get("username", "")
+
 			current_messages.append({
 				"id": msg.get("id", ""),
 				"from_user_id": msg.get("from_user_id", ""),
 				"to_user_id": msg.get("to_user_id", ""),
 				"content": msg.get("content", ""),
 				"is_read": msg.get("is_read", false),
-				"created_at": msg.get("created_at", "")
+				"created_at": msg.get("created_at", ""),
+				"from_user": from_user_obj,
+				"from_username": from_username
 			})
 		
 		print("✅ Loaded %d messages" % current_messages.size())

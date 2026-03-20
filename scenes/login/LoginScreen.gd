@@ -61,7 +61,8 @@ func _initialize_cloud_auth() -> void:
 	
 	if cloud_auth == null:
 		print("CloudAuthSystem not found in root, creating new instance...")
-		cloud_auth = load("res://core/CloudAuthSystem.gd").new()
+		cloud_auth = load("res://scripts/systems/CloudAuthSystem.gd").new()
+		
 		if cloud_auth:
 			# Add child directly (not deferred) so it's available immediately
 			get_tree().root.add_child(cloud_auth)

@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3 uid="uid://b6tn1am3x77sm"]
+[gd_scene load_steps=2 format=3 uid="uid://bae7ikioddp6u"]
 
-[ext_resource type="Script" path="res://core/ChatManager.gd"]
+[ext_resource type="Script" uid="uid://b3ka2tbgj25nd" path="res://scenes/chat/ChatManager.gd" id="1_uv2ih"]
 
 [node name="ChatManager" type="Node"]
-script = ExtResource("Script_0")
+script = ExtResource("1_uv2ih")

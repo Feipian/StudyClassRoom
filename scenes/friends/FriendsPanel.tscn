@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3 uid="uid://d0ifjp7q6ir61"]
 
-[ext_resource type="Script" uid="uid://bb78hx386dq0w" path="res://FriendsPanel.gd" id="1_panel"]
+[ext_resource type="Script" uid="uid://bb78hx386dq0w" path="res://scenes/friends/FriendsPanel.gd" id="1_panel"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.1, 0.1, 0.1, 0.9)
