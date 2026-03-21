@@ -3,14 +3,19 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
+	"context"
 
 	"github.com/feipian/learning-classroom-backend/internal/api"
 	"github.com/feipian/learning-classroom-backend/internal/database"
 	"github.com/feipian/learning-classroom-backend/pkg/middleware"
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
+
+	"github.com/go-redis/redis/v8"
+	"github.com/gorilla/websocket"
 )
 
 func min(a, b int) int {
@@ -18,6 +23,50 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+var (
+	ctx      = context.Background()
+	upgrader = websocket.Upgrader{CheckOrigin: func(r *http.Request) bool { return true }}
+	rdb      *redis.Client
+)
+
+
+func handleConnections(w http.ResponseWriter, r *http.Request) {
+	ws, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("❌ WebSocket upgrade error: %v", err)
+		return
+	}
+	defer ws.Close()
+
+	// Subscribe to a Redis channel called "private_chat"
+	pubsub := rdb.Subscribe(ctx, "private_chat")
+	ch := pubsub.Channel()
+
+	// Listen from the Redis channel and send to users
+	go func() {
+		for msg := range ch {
+			log.Printf("📩 Received message from Redis channel: %s", msg.Payload)
+			if err := ws.WriteMessage(websocket.TextMessage, []byte(msg.Payload)); err != nil {
+				log.Printf("❌ WebSocket error: %v", err)
+				return
+			}
+		}
+	}()
+
+	// Listen from user messages and publish to Redis
+	for {
+		_, msg, err := ws.ReadMessage()
+		if err != nil {
+			log.Printf("❌ WebSocket read error: %v", err)
+			break
+		}
+		// Publish the message to the Redis channel
+		if err := rdb.Publish(ctx, "private_chat", msg).Err(); err != nil {
+			log.Printf("❌ Redis publish error: %v", err)
+		}
+	}
 }
 
 func main() {
@@ -36,6 +85,18 @@ func main() {
 		envPaths = append(envPaths, filepath.Join(exePath, ".env"))
 		envPaths = append(envPaths, filepath.Join(filepath.Dir(exePath), ".env"))
 	}
+
+	// 1. Connect to Redis (Address comes from Docker environment)
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" { redisAddr = "localhost:6379" }
+	
+	rdb = redis.NewClient(&redis.Options{Addr: redisAddr})
+
+	// 2. Define the Chat Route
+	http.HandleFunc("/ws", handleConnections)
+
+	fmt.Println("Chat server started on :8080")
+	log.Fatal(http.ListenAndServe(":8080", nil))
 
 	// Try to load .env from any of the paths
 	var envLoaded bool

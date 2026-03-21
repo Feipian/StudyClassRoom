@@ -9,8 +9,13 @@ COPY go.mod go.sum ./
 # Download dependencies
 RUN go mod download
 
+RUN go mod tidy
+
 # Copy source code
 COPY . .
+
+# 4. Run tidy to make sure everything is clean
+RUN go mod tidy
 
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux go build -o classroom-server ./cmd/server/main.go

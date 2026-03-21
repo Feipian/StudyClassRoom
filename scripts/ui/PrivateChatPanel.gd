@@ -364,6 +364,63 @@ func _on_close_pressed() -> void:
 	visible = false
 	panel_closed.emit()
 
+func _handle_socket_data(data_string: String) -> void:
+	var json = JSON.parse_string(data_string)
+	if json == null or not json.has("type"):
+		print("⚠️ Received invalid socket data: ", data_string)
+		return
+	match json.type:
+		"new_message":
+			_on_data_received(data_string)
+		"user_status":
+			pass  # Handle user status updates if needed
+		_:
+			print("⚠️ Received unknown socket message type: ", json.type)
+
+func _on_data_received(msg_data_string: String) -> void:
+	var msg_data = JSON.parse_string(msg_data_string)
+	if msg_data == null:
+		print("⚠️ Failed to parse message data: ", msg_data)
+		return
+	
+	var from_id = msg_data.get("from_user_id", "")
+	var current_friend_id = current_selected_user.get("other_user_id", 
+		current_selected_user.get("user_id", 
+		current_selected_user.get("id", "")))
+	if from_id == current_friend_id or from_id == get_tree().root.get_node_or_null("CloudAuthSystem").get_user_id():
+		_add_single_message_to_ui(msg_data)
+	else:
+		# It's from someone else! Update the unread badge in the list
+		_load_conversations()
+
+
+func _add_single_message_to_ui(msg_data: Dictionary) -> void:
+	"""Add a single new message to the UI without reloading the entire conversation"""
+	var content = msg_data.get("content", "")
+	var timestamp = msg_data.get("created_at", "")
+	var from_user_id = msg_data.get("from_user_id", "")
+	var from_username = msg_data.get("from_username", "Unknown")
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	var current_user_id = cloud_auth.get_user_id() if cloud_auth else ""
+
+	var is_from_you = (from_user_id == current_user_id)
+	# Format timestamp
+	var time_text = ""
+	if timestamp != "":
+		var time_parts = timestamp.split("T")
+		if time_parts.size() > 1:
+			time_text = time_parts[1].split(".")[0]  # Get HH:MM:SS
+
+	# Create message bubble
+	var bubble = message_bubble_scene.instantiate()
+	message_container.add_child(bubble)
+	bubble.setup_message(content, time_text, is_from_you, from_username)
+
+	# Auto-scroll to bottom for new message
+	await get_tree().process_frame
+	var scroll_bar = message_scroll.get_v_scroll_bar()
+	if scroll_bar:
+		message_scroll.scroll_vertical = int(scroll_bar.max_value)
 
 ## Auto-refresh conversations every 5 seconds
 func _process(_delta: float) -> void:
@@ -371,23 +428,13 @@ func _process(_delta: float) -> void:
 	var state = socket.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN:
 		while socket.get_available_packet_count() > 0:
-			_on_data_received(socket.get_packet().get_string_from_utf8())
-			
+			var data = socket.get_packet().get_string_from_utf8()
+			_handle_socket_data(data)
+	elif state == WebSocketPeer.STATE_CLOSING:
+		pass  # Handle disconnection if needed
 	# Could add auto-refresh here if desired
 	pass
 
-func _on_data_received(data_string: String):
-	var json = JSON.parse_string(data_string)
-	
-	# If the message is a new private message
-	if json.type == "new_message":
-		# Check if this message is from the person we are currently talking to
-		# (You might need to pass this info from the UI to the System)
-		messages_loaded.emit([json.message_data])
-		
-		
-		# Note: You'd want to append this, not overwrite, 
-		# using the optimization I mentioned in the previous reply.
 
 #func _on_refresh_timer_timeout() -> void:
 	#"""Periodic refresh: update unread count and reload current conversation if open."""
