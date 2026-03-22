@@ -17,6 +17,17 @@ const MAX_CONNECTIONS = 20
 # with the keys being each player's unique IDs.
 var players = {}
 
+# define a websocket client for server discovery
+var socket = WebSocketClient.new()
+var backend_url = "ws://localhost/ws" # Change to your backend URL
+
+func connect_to_backend():
+	var err = socket.connect_to_url(backend_url)
+	if err != OK:
+		print("Failed to connect to backend: ", err)
+		return
+	print("Connecting to backend at ", backend_url)
+
 # This is the local player info. This should be modified locally
 # before the connection is made. It will be passed to every other peer.
 # For example, the value of "name" can be set to something the player
@@ -54,10 +65,14 @@ func _ready():
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
 func _process(_delta: float) -> void:
-	"""Process network events - required for ENet to work properly"""
-	# The multiplayer peer automatically handles events when set,
-	# but this ensures proper event pumping
-	pass
+	socket.poll()
+	var state = socket.get_ready_state()
+	if state == WebSocketClient.STATE_OPEN:
+		while socket.get_available_packet_count() > 0:
+			var packet = socket.get_packet().get_string_from_utf8()
+			print("Received from backend: ", packet)
+			handle_backend_message(packet)
+		
 
 func set_client_generate_role_on_connect(enabled: bool) -> void:
 	client_generate_role_on_connect = enabled
