@@ -3,7 +3,7 @@ extends Node
 ## BackendLauncher - Docker-only mode
 ## Backend MUST be running via Docker: start-with-docker.bat
 
-const BACKEND_URL = "http://127.0.0.1:8080/health"
+const BACKEND_URL = "http://127.0.0.1/health"
 const MAX_WAIT_TIME = 120.0  # 2 minutes for Docker to start
 const CHECK_INTERVAL = 1.0   # Check every 1 second
 

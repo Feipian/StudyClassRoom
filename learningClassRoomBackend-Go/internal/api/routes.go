@@ -11,6 +11,10 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 	// API v1 routes
 	v1 := e.Group("/api/v1")
 	{
+		//check can connect to api
+		v1.GET("/health", func(c echo.Context) error {
+			return c.JSON(200, map[string]string{"status": "ok"})
+		})
 		// Authentication routes
 		auth := v1.Group("/auth")
 		{
@@ -59,11 +63,11 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 		chat := v1.Group("/chat")
 		chat.Use(middleware.JWTMiddleware(db))
 		{
-			chat.POST("/send", SendMessage(db))                    // Send a message
-			chat.GET("/messages/:user_id", GetMessages(db))        // Get chat history with user
-			chat.GET("/conversations", GetConversations(db))       // Get list of conversations
+			chat.POST("/send", SendMessage(db))                         // Send a message
+			chat.GET("/messages/:user_id", GetMessages(db))             // Get chat history with user
+			chat.GET("/conversations", GetConversations(db))            // Get list of conversations
 			chat.PUT("/messages/:user_id/read", MarkMessagesAsRead(db)) // Mark messages as read
-			chat.GET("/unread", GetUnreadCount(db))                // Get unread message count
+			chat.GET("/unread", GetUnreadCount(db))                     // Get unread message count
 		}
 
 		// Maintenance routes (no auth required - can be called manually)
@@ -73,8 +77,8 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 		// Debug routes (no auth required - for testing)
 		debug := v1.Group("/debug")
 		{
-			debug.GET("/schema", GetDatabaseSchema(db))       // Get complete database schema
-			debug.GET("/status", GetDatabaseStatus(db))       // Get database initialization status
+			debug.GET("/schema", GetDatabaseSchema(db)) // Get complete database schema
+			debug.GET("/status", GetDatabaseStatus(db)) // Get database initialization status
 		}
 	}
 }

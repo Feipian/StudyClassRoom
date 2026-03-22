@@ -21,7 +21,7 @@ const BACKEND_URL = "http://localhost:8080/health"
 
 **To:**
 ```gdscript
-const BACKEND_URL = "http://127.0.0.1:8080/health"  # Use 127.0.0.1 instead of localhost for better compatibility
+const BACKEND_URL = "http://127.0.0.1/health"  # Use 127.0.0.1 instead of localhost for better compatibility
 ```
 
 ---
@@ -148,7 +148,7 @@ Remove-Item -Path "scenes -Recurse -Force -Filter "*.imported"
 
 ### Option C: Check Backend Still Running
 ```powershell
-Invoke-WebRequest http://127.0.0.1:8080/health
+Invoke-WebRequest http://127.0.0.1/health
 ```
 
 Should respond with 200 OK.

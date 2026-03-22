@@ -83,9 +83,9 @@ Change the health check URL from `localhost` to `127.0.0.1`:
 
 ```gdscript
 # In BackendLauncher.gd, change:
-const BACKEND_URL = "http://localhost:8080/health"
+const BACKEND_URL = "http://localhost/health"
 # To:
-const BACKEND_URL = "http://127.0.0.1:8080/health"
+const BACKEND_URL = "http://127.0.0.1/health"
 ```
 
 ---
@@ -135,7 +135,7 @@ const BACKEND_URL = "http://localhost:8080/health"
 
 Change to:
 ```gdscript
-const BACKEND_URL = "http://127.0.0.1:8080/health"
+const BACKEND_URL = "http://127.0.0.1/health"
 ```
 
 ### Step 4: Reopen Godot
@@ -176,7 +176,7 @@ The **quickest fix** to test if it's a localhost vs 127.0.0.1 issue:
 
 1. Open `scripts/managers/BackendLauncher.gd`
 2. Find: `const BACKEND_URL = "http://localhost:8080/health"`
-3. Change to: `const BACKEND_URL = "http://127.0.0.1:8080/health"`
+3. Change to: `const BACKEND_URL = "http://127.0.0.1/health"`
 4. Save
 5. Restart Godot
 6. Click Play

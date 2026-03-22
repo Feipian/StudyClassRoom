@@ -22,8 +22,8 @@ func _ready():
 		print("   Body: %s" % body.get_string_from_utf8())
 	)
 	
-	print("📡 Sending request to http://127.0.0.1:8080/health...")
-	var error = http_request.request("http://127.0.0.1:8080/health", PackedStringArray(), HTTPClient.METHOD_GET)
+	print("📡 Sending request to http://127.0.0.1/health...")
+	var error = http_request.request("http://127.0.0.1/health", PackedStringArray(), HTTPClient.METHOD_GET)
 	
 	if error != OK:
 		print("❌ Request failed with error: %d" % error)

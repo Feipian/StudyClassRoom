@@ -135,7 +135,7 @@ Shows all running Docker containers.
 curl http://localhost:8080/health
 
 # PowerShell:
-Invoke-WebRequest http://127.0.0.1:8080/health
+Invoke-WebRequest http://127.0.0.1/health
 ```
 
 ### Rebuild Image (no cache)
