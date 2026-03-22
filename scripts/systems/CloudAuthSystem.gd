@@ -4,7 +4,7 @@ extends Node
 ## Handles all HTTP requests to your Go backend API
 
 # ============ CONFIGURATION ============
-const BACKEND_URL = "http://localhost:8080/api/v1"
+const BACKEND_URL = "http://localhost/api/v1"
 
 # Signals for UI feedback
 signal system_ready  # New signal to indicate CloudAuthSystem is initialized

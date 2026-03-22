@@ -4,7 +4,7 @@ extends Control
 ## Drop-in replacement for your current LoginScreen.gd
 
 # Backend configuration
-const BACKEND_URL = "http://localhost:8080/api"
+const BACKEND_URL = "http://localhost/api"
 const USE_CLOUD = true  # Set to false to use local UserSystem
 
 # UI References

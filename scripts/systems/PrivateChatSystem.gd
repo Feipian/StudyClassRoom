@@ -9,7 +9,7 @@ signal unread_count_updated(count: int)
 signal message_sent_successfully
 
 # Backend connection
-const BACKEND_URL = "http://localhost:8080/api/v1"
+const BACKEND_URL = "http://localhost/api/v1"
 
 # Current conversation
 var current_conversation_user_id: String = ""

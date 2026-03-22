@@ -93,10 +93,10 @@ func main() {
 	rdb = redis.NewClient(&redis.Options{Addr: redisAddr})
 
 	// 2. Define the Chat Route
-	http.HandleFunc("/ws", handleConnections)
+	// http.HandleFunc("/ws", handleConnections)
 
-	fmt.Println("Chat server started on :8080")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	// fmt.Println("Chat server started on :8080")
+	// log.Fatal(http.ListenAndServe(":8080", nil))
 
 	// Try to load .env from any of the paths
 	var envLoaded bool
@@ -125,20 +125,29 @@ func main() {
 
 	// Initialize database
 	db, err := database.InitDB()
+	log.Printf("✅ Database initialized: %v", db != nil)
 	if err != nil {
 		log.Fatalf("❌ Failed to initialize database: %v", err)
 	}
 
 	// Setup Echo router
 	e := echo.New()
-
+	log.Printf("✅ Echo router initialized")
 	// Add middleware
 	e.Use(middleware.CORSMiddleware())
 	e.Use(middleware.LoggingMiddleware())
 
+	e.GET("/ws", func(c echo.Context) error {
+        handleConnections(c.Response().Writer, c.Request())
+        return nil
+    })
 	// Health check
 	e.GET("/health", func(c echo.Context) error {
 		return c.JSON(200, map[string]string{"status": "ok"})
+	})
+	// Example in Gin - if this is missing, you get a 404
+	e.POST("/", func(c echo.Context) error {
+		return c.JSON(200, map[string]string{"message": "success"})
 	})
 
 	// Initialize API routes
