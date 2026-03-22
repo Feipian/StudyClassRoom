@@ -88,7 +88,7 @@ func _test_health() -> bool:
 		response_code = http_code
 	)
 	
-	var error = http_request.request("http://localhost:8080/health")
+	var error = http_request.request("http://localhost/health")
 	if error != OK:
 		print("   Request error: ", error)
 		http_request.queue_free()

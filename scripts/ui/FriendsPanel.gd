@@ -89,7 +89,7 @@ func _fetch_friends() -> void:
 	var http = HTTPRequest.new()
 	add_child(http)
 	
-	var url = "http://localhost:8080/api/v1/friends"
+	var url = "http://localhost/api/v1/friends"
 	var token = cloud_auth.get_token()
 	var headers = [
 		"Content-Type: application/json",
@@ -162,7 +162,7 @@ func _fetch_friend_requests() -> void:
 	var http = HTTPRequest.new()
 	add_child(http)
 	
-	var url = "http://localhost:8080/api/v1/friends/requests"
+	var url = "http://localhost/api/v1/friends/requests"
 	var token = cloud_auth.get_token()
 	var headers = [
 		"Content-Type: application/json",
@@ -232,7 +232,7 @@ func _fetch_all_users() -> void:
 	var http = HTTPRequest.new()
 	add_child(http)
 	
-	var url = "http://localhost:8080/api/v1/users?limit=100"
+	var url = "http://localhost/api/v1/users?limit=100"
 	var token = cloud_auth.get_token()
 	var headers = [
 		"Content-Type: application/json",
@@ -315,7 +315,7 @@ func _send_friend_request(currentUserName ,to_user_id: String, to_username: Stri
 		http_request = HTTPRequest.new()
 		add_child(http_request)
 	
-	var url = "http://localhost:8080/api/v1/friends/request"
+	var url = "http://localhost/api/v1/friends/request"
 	var headers = [
 		"Content-Type: application/json",
 		"Authorization: Bearer " + cloud_auth.get_token()
@@ -361,7 +361,7 @@ func _remove_friend_from_backend(friend_id: String, friend_username: String) -> 
 		http_request = HTTPRequest.new()
 		add_child(http_request)
 	
-	var url = "http://localhost:8080/api/v1/friends/" + friend_id
+	var url = "http://localhost/api/v1/friends/" + friend_id
 	var headers = [
 		"Content-Type: application/json",
 		"Authorization: Bearer " + cloud_auth.get_token()
@@ -392,7 +392,7 @@ func _accept_friend_request_on_backend(request_id: String, from_username: String
 		http_request = HTTPRequest.new()
 		add_child(http_request)
 	
-	var url = "http://localhost:8080/api/v1/friends/request/" + request_id + "/accept"
+	var url = "http://localhost/api/v1/friends/request/" + request_id + "/accept"
 	var headers = [
 		"Content-Type: application/json",
 		"Authorization: Bearer " + cloud_auth.get_token()
@@ -423,7 +423,7 @@ func _decline_friend_request_on_backend(request_id: String, from_username: Strin
 		http_request = HTTPRequest.new()
 		add_child(http_request)
 	
-	var url = "http://localhost:8080/api/v1/friends/request/" + request_id + "/decline"
+	var url = "http://localhost/api/v1/friends/request/" + request_id + "/decline"
 	var headers = [
 		"Content-Type: application/json",
 		"Authorization: Bearer " + cloud_auth.get_token()

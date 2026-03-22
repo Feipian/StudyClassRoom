@@ -57,7 +57,7 @@ func _test_health_endpoint() -> bool:
 	var http_request = HTTPRequest.new()
 	add_child(http_request)
 	
-	var error = http_request.request("http://localhost:8080/health")
+	var error = http_request.request("http://localhost/health")
 	if error != OK:
 		http_request.queue_free()
 		return false
