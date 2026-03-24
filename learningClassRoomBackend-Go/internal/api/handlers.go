@@ -12,6 +12,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
+
+	"crypto/rand"
+	"encoding/hex"
 )
 
 // RegisterUser handles user registration
@@ -145,6 +148,14 @@ func LoginUser(db *gorm.DB) echo.HandlerFunc {
 			},
 		})
 	}
+}
+
+func generateSecureToken() (string, error) {
+	b := make([]byte, 32) // 32 bytes = 256 bits
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 // GetUser retrieves a user by ID
@@ -868,13 +879,12 @@ func GetConversations(db *gorm.DB) echo.HandlerFunc {
 		}
 
 		// Get distinct users from messages (both as sender and recipient)
-		result := db.Model(&models.Message{}).
-			Select(
-				"CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END as other_user_id",
-				userID,
-			).
-			Distinct("other_user_id").
-			Find(&conversations)
+		result := db.Raw(`
+			SELECT DISTINCT 
+				CASE WHEN from_user_id = ? THEN to_user_id ELSE from_user_id END as other_user_id
+			FROM messages 
+			WHERE from_user_id = ? OR to_user_id = ?
+		`, userID, userID, userID).Scan(&conversations)
 
 		if result.Error != nil && result.Error != gorm.ErrRecordNotFound {
 			log.Printf("❌ Failed to retrieve conversations: %v", result.Error)

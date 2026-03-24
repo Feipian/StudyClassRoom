@@ -342,7 +342,9 @@ func _display_message(sender_id: int, sender_name: String, message: String) -> v
 		chat_log.scroll_vertical = int(scroll_bar.max_value)
 		print("✓ Scrolled to bottom")
 
+
 func _on_friend_selected(friend: Dictionary) -> void:
+	
 	# Called when a friend item is clicked in the friends panel
 	var friend_name = friend.get("username", "")
 	print("💬 Friend selected: %s" % friend_name)

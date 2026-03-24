@@ -290,33 +290,54 @@ func _on_decline_request(from_user: String) -> void:
 		_update_friend_requests()
 		print("✓ Declined friend request from ", from_user)
 
+#func _on_message_friend(friend: Dictionary) -> void:
+	#"""Open chat with a friend"""
+	#var friend_username = friend.get("username", "Unknown")
+	#var friend_user_id = friend.get("user_id", "")
+	#
+	#print("💬 Opening chat with friend: ", friend_username)
+	#
+	## Find or create PrivateChatPanel
+	#var chat_panel = get_tree().root.find_child("PrivateChatPanel", true, false)
+	#var chat
+	#if not chat_panel:
+		#print("⚠️ PrivateChatPanel not found in scene!")
+		## Could instantiate it here if needed
+		#return
+	#
+	## Make sure it's visible
+	#chat_panel.show()
+	#
+	## Load the friend's conversation
+	#var private_chat_system = get_tree().root.find_child("PrivateChatSystem", true, false)
+	#if private_chat_system:
+		#print("🔄 Loading messages with: ", friend_username)
+		#private_chat_system.load_messages(friend_user_id)
+		#
+		## Store current selected user for UI purposes
+		#if chat_panel.has_method("set_current_user"):
+			#chat_panel.set_current_user(friend)
+
 func _on_message_friend(friend: Dictionary) -> void:
-	"""Open chat with a friend"""
 	var friend_username = friend.get("username", "Unknown")
 	var friend_user_id = friend.get("user_id", "")
 	
-	print("💬 Opening chat with friend: ", friend_username)
-	
-	# Find or create PrivateChatPanel
+	# 1. Find the systems
 	var chat_panel = get_tree().root.find_child("PrivateChatPanel", true, false)
+	var chat_system = get_tree().root.find_child("PrivateChatSystem", true, false)
 	
-	if not chat_panel:
-		print("⚠️ PrivateChatPanel not found in scene!")
-		# Could instantiate it here if needed
+	if not chat_panel or not chat_system:
+		print("⚠️ Chat components missing!")
 		return
+
+	# 2. Tell the system to STOP listening to the previous friend 
+	# and START listening to the new one (Redis Pub/Sub)
+	chat_system.switch_conversation(friend_user_id)
 	
-	# Make sure it's visible
+	# 3. Update the UI
 	chat_panel.show()
-	
-	# Load the friend's conversation
-	var private_chat_system = get_tree().root.find_child("PrivateChatSystem", true, false)
-	if private_chat_system:
-		print("🔄 Loading messages with: ", friend_username)
-		private_chat_system.load_messages(friend_user_id)
-		
-		# Store current selected user for UI purposes
-		if chat_panel.has_method("set_current_user"):
-			chat_panel.set_current_user(friend)
+	if chat_panel.has_method("set_current_chat_partner"):
+		chat_panel.set_current_chat_partner(friend_username)
 
 func _on_refresh_pressed() -> void:
 	"""Refresh all displays"""

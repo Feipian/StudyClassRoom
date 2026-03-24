@@ -90,6 +90,10 @@ func login_user(username: String, password: String) -> bool:
 	print("✓ User '", username, "' logged in successfully!")
 	return true
 
+# get current user id
+func get_current_user_id() -> String:
+	return current_user
+
 ## Get currently logged in user
 func get_current_user() -> String:
 	return current_user

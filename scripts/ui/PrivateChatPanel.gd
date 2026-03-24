@@ -20,8 +20,8 @@ var current_selected_user: Dictionary = {}
 var conversations: Array = []
 #var _refresh_timer: Timer = null
 # For receive the message
-var socket = WebSocketPeer.new()
-var url = "ws://studyRoom:25537"
+#var socket = WebSocketPeer.new()
+#var url = "ws://studyRoom:25537"
 
 # Preload message bubble scene for reusability
 var message_bubble_scene = preload("res://scenes/chat/MessageBubble.tscn")
@@ -33,7 +33,7 @@ signal messages_loaded(messages: Array)
 
 func _ready() -> void:
 	# Connect to message receive websocket
-	socket.connect_to_url(url)
+	#socket.connect_to_url(url)
 	print("💬 ChatPanel initialized")
 	
 	# Initialize avatar manager
@@ -424,15 +424,15 @@ func _add_single_message_to_ui(msg_data: Dictionary) -> void:
 
 ## Auto-refresh conversations every 5 seconds
 func _process(_delta: float) -> void:
-	socket.poll()
-	var state = socket.get_ready_state()
-	if state == WebSocketPeer.STATE_OPEN:
-		while socket.get_available_packet_count() > 0:
-			var data = socket.get_packet().get_string_from_utf8()
-			_handle_socket_data(data)
-	elif state == WebSocketPeer.STATE_CLOSING:
-		pass  # Handle disconnection if needed
-	# Could add auto-refresh here if desired
+	#socket.poll()
+	#var state = socket.get_ready_state()
+	#if state == WebSocketPeer.STATE_OPEN:
+		#while socket.get_available_packet_count() > 0:
+			#var data = socket.get_packet().get_string_from_utf8()
+			#_handle_socket_data(data)
+	#elif state == WebSocketPeer.STATE_CLOSING:
+		#pass  # Handle disconnection if needed
+	## Could add auto-refresh here if desired
 	pass
 
 

@@ -38,6 +38,7 @@ func handleConnections(w http.ResponseWriter, r *http.Request) {
 		log.Printf("❌ WebSocket upgrade error: %v", err)
 		return
 	}
+	log.Printf("✅ New WebSocket connection established connected from %s", r.RemoteAddr)
 	defer ws.Close()
 
 	// Subscribe to a Redis channel called "private_chat"
@@ -62,8 +63,9 @@ func handleConnections(w http.ResponseWriter, r *http.Request) {
 			log.Printf("❌ WebSocket read error: %v", err)
 			break
 		}
+		log.Printf("📨 Received WebSocket message: %s", string(msg))
 		// Publish the message to the Redis channel
-		if err := rdb.Publish(ctx, "private_chat", msg).Err(); err != nil {
+		if err := rdb.Publish(ctx, "private_chat", string(msg)).Err(); err != nil {
 			log.Printf("❌ Redis publish error: %v", err)
 		}
 	}
@@ -137,6 +139,7 @@ func main() {
 	e.Use(middleware.CORSMiddleware())
 	e.Use(middleware.LoggingMiddleware())
 
+	// connect to websocket
 	e.GET("/ws", func(c echo.Context) error {
         handleConnections(c.Response().Writer, c.Request())
         return nil
