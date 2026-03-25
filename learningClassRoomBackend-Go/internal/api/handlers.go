@@ -851,10 +851,52 @@ func GetMessages(db *gorm.DB) echo.HandlerFunc {
 			messages[i], messages[j] = messages[j], messages[i]
 		}
 
-		log.Printf("📧 Retrieved %d messages between %s and %s", len(messages), userID, otherUserID)
+		// Enrich messages with sender usernames
+		type EnrichedMessage struct {
+			ID           string      `json:"id"`
+			FromUserID   string      `json:"from_user_id"`
+			FromUsername string      `json:"from_username"`
+			ToUserID     string      `json:"to_user_id"`
+			Content      string      `json:"content"`
+			IsRead       bool        `json:"is_read"`
+			ReadAt       *time.Time  `json:"read_at"`
+			CreatedAt    time.Time   `json:"created_at"`
+		}
+
+		var enrichedMessages []EnrichedMessage
+		for _, msg := range messages {
+			// Get sender's username
+			var sender models.User
+			if result := db.Where("id = ?", msg.FromUserID).First(&sender); result.Error == nil {
+				enrichedMessages = append(enrichedMessages, EnrichedMessage{
+					ID:           msg.ID,
+					FromUserID:   msg.FromUserID,
+					FromUsername: sender.Username,
+					ToUserID:     msg.ToUserID,
+					Content:      msg.Content,
+					IsRead:       msg.IsRead,
+					ReadAt:       msg.ReadAt,
+					CreatedAt:    msg.CreatedAt,
+				})
+			} else {
+				// Fallback if user not found
+				enrichedMessages = append(enrichedMessages, EnrichedMessage{
+					ID:           msg.ID,
+					FromUserID:   msg.FromUserID,
+					FromUsername: "Unknown",
+					ToUserID:     msg.ToUserID,
+					Content:      msg.Content,
+					IsRead:       msg.IsRead,
+					ReadAt:       msg.ReadAt,
+					CreatedAt:    msg.CreatedAt,
+				})
+			}
+		}
+
+		log.Printf("📧 Retrieved %d messages between %s and %s", len(enrichedMessages), userID, otherUserID)
 		return c.JSON(http.StatusOK, map[string]interface{}{
-			"data":  messages,
-			"count": len(messages),
+			"data":  enrichedMessages,
+			"count": len(enrichedMessages),
 		})
 	}
 }

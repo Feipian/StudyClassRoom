@@ -30,6 +30,10 @@ var friend_item_scene = preload("res://scenes/chat/FriendChatItem.tscn")
 # signals
 signal messages_loaded(messages: Array)
 
+# Track toggle state
+var is_conversation_visible: bool = false
+var last_clicked_friend_id: String = ""
+
 
 func _ready() -> void:
 	# Connect to message receive websocket
@@ -112,9 +116,15 @@ func set_current_user(friend: Dictionary) -> void:
 		print("⚠️ Empty friend dictionary")
 		return
 	
+	# Get friend ID for toggle tracking
+	var friend_user_id = friend.get("user_id", friend.get("id", ""))
+	
+	# Reset toggle state when called from external source
+	last_clicked_friend_id = friend_user_id
+	is_conversation_visible = true
+	
 	current_selected_user = friend
 	# Try both "user_id" and "id" keys since different sources use different names
-	var friend_user_id = friend.get("user_id", friend.get("id", ""))
 	var friend_username = friend.get("username", "Unknown")
 	
 	print("💬 Chat with: ", friend_username, " (ID: ", friend_user_id, ")")
@@ -216,8 +226,6 @@ func _create_friend_item(username: String, last_message: String, unread: int, co
 
 ## Open a conversation with a friend from the list
 func _open_conversation(conversation: Dictionary) -> void:
-	current_selected_user = conversation
-	
 	# Get user ID from conversation
 	var friend_user_id = conversation.get("other_user_id", 
 		conversation.get("user_id", 
@@ -225,6 +233,39 @@ func _open_conversation(conversation: Dictionary) -> void:
 	var friend_username = conversation.get("username", "Unknown")
 	
 	print("💬 Opening chat with: ", friend_username, " (ID: ", friend_user_id, ")")
+	
+	# Check if this is the same friend being clicked (toggle behavior)
+	if last_clicked_friend_id == friend_user_id:
+		# Same friend clicked again - toggle visibility
+		is_conversation_visible = !is_conversation_visible
+		print("🔄 Toggle conversation visibility: ", is_conversation_visible)
+		
+		if is_conversation_visible:
+			# Show messages (reload them)
+			print("📂 Showing messages for: ", friend_username)
+			current_selected_user = conversation
+			if private_chat_system and friend_user_id != "":
+				private_chat_system.switch_conversation(friend_user_id, friend_username)
+				print("✓ Reloaded conversation channel for: ", friend_username)
+				chat_header.text = "👤 💬 Chat with " + friend_username
+		else:
+			# Hide messages
+			print("📂 Hiding messages for: ", friend_username)
+			if message_container:
+				for child in message_container.get_children():
+					child.queue_free()
+			if message_input:
+				message_input.clear()
+			if chat_header:
+				chat_header.text = "👤 💬 (Collapsed)"
+		return
+	
+	# Different friend clicked - load new conversation
+	last_clicked_friend_id = friend_user_id
+	is_conversation_visible = true
+	current_selected_user = conversation
+	
+	print("✨ Loading new conversation with: ", friend_username, " (ID: ", friend_user_id, ")")
 	
 	# Switch to the conversation channel for this friend
 	if private_chat_system and friend_user_id != "":
@@ -261,6 +302,13 @@ func _on_messages_loaded(messages: Array) -> void:
 	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
 	var current_user_id = cloud_auth.get_user_id() if cloud_auth else ""
 	
+	# Get the friend's username from current_selected_user
+	var friend_username = current_selected_user.get("username", "Unknown")
+	if friend_username == "Unknown":
+		# Try fallback paths
+		friend_username = current_selected_user.get("other_username", 
+			current_selected_user.get("name", "Unknown"))
+	
 	# Display each message
 	for msg in messages:
 		var from_user_id = msg.get("from_user_id", "")
@@ -271,8 +319,12 @@ func _on_messages_loaded(messages: Array) -> void:
 		var from_username = msg.get("from_username", "")
 		if from_username == "":
 			if msg.has("from_user") and msg.get("from_user"):
-				from_username = msg.get("from_user", {}).get("username", "Unknown")
-			else:
+				from_username = msg.get("from_user", {}).get("username", "")
+			# If still empty and message is from friend, use friend's username
+			if from_username == "" and from_user_id != current_user_id:
+				from_username = friend_username
+			# Final fallback to Unknown
+			if from_username == "":
 				from_username = "Unknown"
 		var is_from_you = (from_user_id == current_user_id)
 		
@@ -331,12 +383,22 @@ func _on_message_received(message: Dictionary) -> void:
 	var timestamp = message.get("created_at", "")
 	var from_username = message.get("from_username", "")
 	
+	# Fallback to nested from_user object if present
 	if from_username == "":
 		if message.has("from_user") and message.get("from_user"):
-			from_username = message.get("from_user", {}).get("username", "Unknown")
-		else:
-			# Try to get username from current conversation data
-			from_username = current_selected_user.get("username", "Unknown")
+			from_username = message.get("from_user", {}).get("username", "")
+	
+	# If still empty, try to get from current conversation data
+	if from_username == "":
+		from_username = current_selected_user.get("username", "")
+		if from_username == "":
+			# Try fallback paths
+			from_username = current_selected_user.get("other_username", 
+				current_selected_user.get("name", "Unknown"))
+	
+	# Final fallback
+	if from_username == "":
+		from_username = "Unknown"
 	
 	print("🔍 DEBUG: from_username resolved to: ", from_username)
 	
