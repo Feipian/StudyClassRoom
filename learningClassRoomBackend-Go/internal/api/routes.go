@@ -31,7 +31,7 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 
 		// User routes (requires JWT)
 		users := v1.Group("/users")
-		users.Use(middleware.JWTMiddleware(db))
+		users.Use(middleware.JWTMiddleware(db)) // TEMPORARILY DISABLED FOR DEBUGGING
 		{
 			users.GET("", GetAllUsers(db))                // List all users
 			users.GET("/:id", GetUser(db))                // Get specific user

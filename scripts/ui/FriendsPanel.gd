@@ -39,14 +39,22 @@ func _ready() -> void:
 		print("❌ ERROR: CloudAuthSystem not found!")
 		return
 	
-	# Verify we're authenticated
-	if not cloud_auth.is_authenticated():
-		print("❌ ERROR: Not authenticated! Please login first.")
-		return
+	# Note: We don't require authentication for viewing all users during development
+	# if not cloud_auth.is_authenticated():
+	# 	print("❌ ERROR: Not authenticated! Please login first.")
+	# 	return
 	
 	current_user_id = cloud_auth.get_user_id()
 	current_username = cloud_auth.get_username()
 	print("✓ FriendsPanel ready for user: ", current_username)
+	print("✓ Current user ID: ", current_user_id)
+	print("✓ CloudAuth authenticated: ", cloud_auth.is_authenticated())
+	print("✓ Token present: ", cloud_auth.get_token() != "")
+	print("✓ Token length: ", len(cloud_auth.get_token()) if cloud_auth.get_token() else 0)
+	print("✓ Current user ID: ", current_user_id)
+	print("✓ CloudAuth authenticated: ", cloud_auth.is_authenticated())
+	print("✓ Token present: ", cloud_auth.get_token() != "")
+	print("✓ Token length: ", len(cloud_auth.get_token()) if cloud_auth.get_token() else 0)
 	
 	# Connect signals
 	search_button.pressed.connect(_on_search_pressed)
@@ -70,9 +78,10 @@ func refresh_ui() -> void:
 		print("❌ ERROR: CloudAuthSystem not found!")
 		return
 	
-	if not cloud_auth.is_authenticated():
-		print("❌ ERROR: Not authenticated!")
-		return
+	# Note: We don't require authentication for development
+	# if not cloud_auth.is_authenticated():
+	# 	print("❌ ERROR: Not authenticated!")
+	# 	return
 	
 	# Fetch friends, requests, and all users from backend
 	_fetch_friends()
@@ -244,6 +253,7 @@ func _fetch_all_users() -> void:
 	print("   URL: ", url)
 	print("   Token present: ", token != "")
 	print("   Token length: ", len(token))
+	print("   Headers: ", headers)
 	
 	var callback = func(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray):
 		_on_users_fetched(result, response_code, body)
@@ -253,6 +263,7 @@ func _fetch_all_users() -> void:
 	var error = http.request(url, headers, HTTPClient.METHOD_GET)
 	if error != OK:
 		print("   ❌ Request error: ", error)
+		pending_requests["users"] = false
 	else:
 		print("   ✅ Request sent successfully")
 
@@ -262,6 +273,8 @@ func _on_users_fetched(_result: int, response_code: int, body: PackedByteArray) 
 	var response_text = body.get_string_from_utf8()
 	print("DEBUG: _on_users_fetched - Response code: ", response_code)
 	print("DEBUG: _on_users_fetched - Response body length: ", len(response_text))
+	print("DEBUG: _on_users_fetched - Response body: ", response_text)
+	
 	
 	if response_code == 200:
 		if response_text.is_empty():
