@@ -144,15 +144,8 @@ func set_current_user(friend: Dictionary) -> void:
 	else:
 		print("⚠️ WARNING: message_input is null!")
 	
-	# Load messages for this friend
-	if friend_user_id != "":
-		if private_chat_system:
-			private_chat_system.load_messages(friend_user_id)
-			print("✓ Loading messages for user ID: ", friend_user_id)
-		else:
-			print("⚠️ private_chat_system is null!")
-	else:
-		print("⚠️ Friend user_id is empty! Dict keys: ", friend.keys())
+	# Note: switch_conversation() already calls load_messages() internally
+	# so we don't need to call it again here
 
 
 func _on_conversations_loaded(convs: Array) -> void:
@@ -251,15 +244,8 @@ func _open_conversation(conversation: Dictionary) -> void:
 	if message_input:
 		message_input.clear()
 	
-	# Load messages for this friend
-	if friend_user_id != "":
-		if private_chat_system:
-			private_chat_system.load_messages(friend_user_id)
-			print("✓ Loading messages for user ID: ", friend_user_id)
-		else:
-			print("⚠️ private_chat_system is null!")
-	else:
-		print("⚠️ Friend user_id is empty!")
+	# Note: switch_conversation() already calls load_messages() internally
+	# so we don't need to call it again here
 
 
 func _on_messages_loaded(messages: Array) -> void:
@@ -349,7 +335,10 @@ func _on_message_received(message: Dictionary) -> void:
 		if message.has("from_user") and message.get("from_user"):
 			from_username = message.get("from_user", {}).get("username", "Unknown")
 		else:
-			from_username = "Unknown"
+			# Try to get username from current conversation data
+			from_username = current_selected_user.get("username", "Unknown")
+	
+	print("🔍 DEBUG: from_username resolved to: ", from_username)
 	
 
 	var current_user_id_check = cloud_auth.get_user_id() if cloud_auth else ""
@@ -415,18 +404,10 @@ func _send_message() -> void:
 
 
 func _on_message_sent() -> void:
-	print("✅ Message sent! Reloading...")
-	# Reload conversation to show sent message
-	if not current_selected_user.is_empty():
-		# Try multiple key names since different sources use different names
-		var user_id = current_selected_user.get("other_user_id", 
-			current_selected_user.get("user_id", 
-			current_selected_user.get("id", "")))
-		
-		if not user_id.is_empty():
-			private_chat_system.load_messages(user_id)
-		else:
-			print("⚠️ ERROR: Could not find user ID to reload messages")
+	print("✅ Message sent!")
+	# Don't reload messages here - WebSocket real-time updates handle displaying the message
+	# Reloading would cause duplicates since the message already appeared via WebSocket
+	pass
 
 
 func _on_unread_count_updated(count: int) -> void:

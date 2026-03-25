@@ -50,7 +50,8 @@ func _process(_delta: float) -> void:
 		var state = socket.get_ready_state()
 		
 		# Debug: Log state changes (but not every frame to avoid spam)
-		if Engine.get_frames_drawn() % 60 == 0:  # Log every ~1 second at 60 FPS
+		# avoiding logging every frame to prevent spamming the console, especially if the connection is unstable
+		if Engine.get_frames_drawn() % 1200 == 0:  # Log every ~20 seconds at 60 FPS
 			print("🔍 WebSocket state: ", state, " (0=Connecting, 1=Open, 2=Closing, 3=Closed)")
 		
 		if state == WebSocketPeer.STATE_OPEN:
@@ -73,9 +74,9 @@ func switch_conversation(friend_id: String, username: String) -> void:
 	ids.sort()
 	var channel_id = "private_chat_" + ids[0] + "_" + ids[1]
 	print("🔄 Switching conversation to user %s (%s), channel: %s" % [friend_id, username, channel_id])
-	if current_channel_id == channel_id:
-		print("⚠️ Already viewing this conversation")
-		return
+	#if current_channel_id == channel_id:
+		#print("⚠️ Already viewing this conversation")
+		#return
 
 	# Store old conversation info for reference
 	var old_conversation_user_id = current_conversation_user_id
@@ -150,8 +151,9 @@ func _send_to_server(action: String, data: Dictionary) -> void:
 	socket.send_text(json_str)
 	print("📡 Sent to server: ", json_str)
 
-func _add_message_to_local(message_data: Dictionary) -> void:
+func _add_message_to_local(message_data: Dictionary) -> bool:
 	# Add a message to the appropriate conversation's message array
+	# Returns true if message was added, false if it was a duplicate
 	var from_user_id = message_data.get("from_user_id", "")
 	var to_user_id = message_data.get("to_user_id", "")
 	var current_user_id = user_system.get_current_user_id()
@@ -183,11 +185,14 @@ func _add_message_to_local(message_data: Dictionary) -> void:
 			"from_username": message_data.get("from_username", "")
 		})
 		print("📝 Added message to conversation %s: %s" % [conversation_partner, message_data.get("content", "")])
-	
-	# Update current_messages if this is for the current conversation
-	if conversation_partner == current_conversation_user_id:
-		current_messages = all_conversation_messages[conversation_partner].duplicate()
-		messages_loaded.emit(current_messages)
+		
+		# Don't emit messages_loaded here - let message_received signal handle UI updates
+		# This prevents the message from being added twice to the UI
+		
+		return true
+	else:
+		print("⚠️ Duplicate message ignored: %s" % message_data.get("content", ""))
+		return false
 
 func _on_data_received(data: String) -> void:
 	# Handle WebSocket message from backend
@@ -200,6 +205,7 @@ func _on_data_received(data: String) -> void:
 			var message = parse_data.get("message", {})
 			if message is Dictionary:
 				print("📩 New message received via WebSocket: ", message.get("content", ""))
+				print("   Message ID: ", message.get("id", "no-id"))
 				print("   From: ", message.get("from_user_id", ""), " To: ", message.get("to_user_id", ""))
 				print("   Current conversation: ", current_conversation_user_id)
 				print("   Current user: ", user_system.get_current_user_id())
@@ -210,12 +216,15 @@ func _on_data_received(data: String) -> void:
 				
 				# Always add the received message to local messages for persistence
 				# This ensures messages are available when switching conversations
-				_add_message_to_local(message)
-				print("✅ Added message to local array")
+				var message_added = _add_message_to_local(message)
+				print("✅ Added message to local array: ", message_added)
 				
-				# Emit signal for all received messages (UI will filter if needed)
-				message_received.emit(message)
-				print("📢 Emitted message_received signal")
+				# Only emit signal if message was actually added (not a duplicate)
+				if message_added:
+					message_received.emit(message)
+					print("📢 Emitted message_received signal")
+				else:
+					print("🔇 Skipped emitting signal for duplicate message")
 			else:
 				print("⚠️ Invalid message format in WebSocket data")
 		else:
@@ -267,18 +276,9 @@ func send_message(to_user_id: String, content: String) -> void:
 		_send_to_server("send_message", payload)
 		print("📡 Sent via WebSocket: ", json_str)
 		
-		# For WebSocket, we assume success and add to local messages immediately
-		# The backend will save it to database
-		_add_message_to_local({
-			"id": "temp_" + str(Time.get_unix_time_from_system()),
-			"from_user_id": from_user_id,
-			"to_user_id": to_user_id,
-			"content": content,
-			"is_read": false,
-			"created_at": Time.get_datetime_string_from_system(),
-			"from_username": user_system.get_current_username() if user_system.has_method("get_current_username") else ""
-		})
-		message_sent_successfully.emit()
+		# For WebSocket sends, don't add optimistically - wait for the real-time message to come back
+		# This prevents duplicates since the message will come back via WebSocket with the real ID
+		print("✅ Message sent via WebSocket, waiting for real-time confirmation")
 	else:
 		print("⚠️ WebSocket not available (state: ", socket_state, "), falling back to HTTP")
 		# Fallback to HTTP API
@@ -295,10 +295,8 @@ func _on_message_sent(_result: int, response_code: int, _headers: PackedStringAr
 	
 	if response_code == 201:
 		print("✅ Message sent successfully!")
-		message_sent_successfully.emit()
-		# Reload messages to show the sent message
-		if current_conversation_user_id != "":
-			load_messages(current_conversation_user_id)
+		# Don't emit signal - WebSocket real-time handling is sufficient
+		# Emitting this causes _on_message_sent to reload via HTTP which creates duplicates
 	else:
 		var parsed = _parse_json(response_text)
 		var error_msg = parsed.get("error", "Failed to send message") if parsed else response_text
@@ -315,8 +313,20 @@ func load_messages(user_id: String, limit: int = 50) -> void:
 	current_conversation_user_id = user_id
 	print("📧 Loading messages with user %s..." % user_id)
 	
-	var url = BACKEND_URL + "/chat/messages/" + user_id + "?limit=" + str(limit)
-	_make_request(url, HTTPClient.METHOD_GET, {}, "_on_messages_loaded", true)
+	# Check if we have cached messages for this conversation
+	if all_conversation_messages.has(user_id):
+		# Use cached messages (from WebSocket or previous loads)
+		current_messages = all_conversation_messages[user_id].duplicate()
+		print("✅ Using %d cached messages for user %s" % [current_messages.size(), user_id])
+		messages_loaded.emit(current_messages)
+		
+		# Mark messages as read
+		mark_messages_as_read(user_id)
+	else:
+		# No cached messages yet - request initial history from backend
+		print("📝 No cached messages, requesting initial history from backend...")
+		var url = BACKEND_URL + "/chat/messages/" + user_id + "?limit=" + str(limit)
+		_make_request(url, HTTPClient.METHOD_GET, {}, "_on_messages_loaded", true)
 
 
 func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -326,18 +336,30 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 		var parsed = _parse_json(response_text)
 		var messages_data = parsed.get("data", []) if parsed else []
 		
-		# Store messages for this conversation
-		var conversation_messages = []
+		# Get existing messages for this conversation (from WebSocket or cache)
+		var existing_messages = all_conversation_messages.get(current_conversation_user_id, [])
+		var existing_ids = {}
+		for msg in existing_messages:
+			existing_ids[msg.get("id", "")] = true
+		
+		# Merge new messages from HTTP, skipping duplicates
+		var merged_messages = existing_messages.duplicate()
 		for msg in messages_data:
-			# Preserve nested from_user object if the backend provides it so the UI
-			# can show the sender's username without extra lookups.
+			var msg_id = msg.get("id", "")
+			
+			# Skip if we already have this message (from WebSocket real-time)
+			if msg_id in existing_ids:
+				print("⏭️ Skipping duplicate message from HTTP: %s" % msg.get("content", ""))
+				continue
+			
+			# Preserve nested from_user object if the backend provides it
 			var from_user_obj = msg.get("from_user", null)
 			var from_username = ""
 			if from_user_obj and typeof(from_user_obj) == TYPE_DICTIONARY:
 				from_username = from_user_obj.get("username", "")
 
 			var message_dict = {
-				"id": msg.get("id", ""),
+				"id": msg_id,
 				"from_user_id": msg.get("from_user_id", ""),
 				"to_user_id": msg.get("to_user_id", ""),
 				"content": msg.get("content", ""),
@@ -346,15 +368,19 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 				"from_user": from_user_obj,
 				"from_username": from_username
 			}
-			conversation_messages.append(message_dict)
+			merged_messages.append(message_dict)
+			print("✅ Added new message from HTTP: %s" % msg.get("content", ""))
 		
-		# Store in all_conversation_messages
-		all_conversation_messages[current_conversation_user_id] = conversation_messages
+		# Sort messages by creation time
+		merged_messages.sort_custom(func(a, b): return a.get("created_at", "") < b.get("created_at", ""))
+		
+		# Store merged messages
+		all_conversation_messages[current_conversation_user_id] = merged_messages
 		
 		# Update current_messages
-		current_messages = conversation_messages.duplicate()
+		current_messages = merged_messages.duplicate()
 		
-		print("✅ Loaded %d messages for conversation %s" % [current_messages.size(), current_conversation_user_id])
+		print("✅ Loaded %d messages (merged with %d existing) for conversation %s" % [messages_data.size(), existing_messages.size(), current_conversation_user_id])
 		messages_loaded.emit(current_messages)
 		
 		# Mark messages as read
