@@ -67,7 +67,9 @@ func _process(_delta: float) -> void:
 
 func switch_conversation(friend_id: String, username: String) -> void:
 	# create a consistent channel ID for WebSocket subscription (if using WebSocket for real-time updates)
-	var ids = [user_system.get_current_user_id(), friend_id]
+	var auth = _get_cloud_auth()
+	var current_user_id = auth.get_user_id() if auth else user_system.get_current_user_id()
+	var ids = [current_user_id, friend_id]
 	ids.sort()
 	var channel_id = "private_chat_" + ids[0] + "_" + ids[1]
 	print("🔄 Switching conversation to user %s (%s), channel: %s" % [friend_id, username, channel_id])
@@ -103,7 +105,8 @@ func _subscribe_to_all_conversations(conversations: Array) -> void:
 		print("⚠️ WebSocket not available for subscribing to conversations")
 		return
 	
-	var current_user_id = user_system.get_current_user_id()
+	var auth = _get_cloud_auth()
+	var current_user_id = auth.get_user_id() if auth else user_system.get_current_user_id()
 	print("🔄 Subscribing to all conversation channels for user: %s" % current_user_id)
 	
 	for conversation in conversations:

@@ -322,9 +322,21 @@ func _on_message_received(message: Dictionary) -> void:
 		print("⚠️ No conversation selected, ignoring real-time message")
 		return
 	
-	var current_user_id = current_selected_user.get("id", "")
-	if not ((from_user_id == current_user_id and to_user_id == private_chat_system.user_system.get_current_user_id()) or \
-			(from_user_id == private_chat_system.user_system.get_current_user_id() and to_user_id == current_user_id)):
+	print("🔍 DEBUG: current_selected_user keys: ", current_selected_user.keys())
+	print("🔍 DEBUG: current_selected_user data: ", current_selected_user)
+	
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	var current_user_db_id = cloud_auth.get_user_id() if cloud_auth else ""
+	var friend_user_id = current_selected_user.get("other_user_id", 
+		current_selected_user.get("user_id", 
+		current_selected_user.get("id", "")))
+	
+	print("🔍 DEBUG: current_user_db_id: ", current_user_db_id)
+	print("🔍 DEBUG: friend_user_id from current_selected_user: ", friend_user_id)
+	print("🔍 DEBUG: message from_user_id: ", from_user_id, ", to_user_id: ", to_user_id)
+	
+	if not ((from_user_id == friend_user_id and to_user_id == current_user_db_id) or \
+			(from_user_id == current_user_db_id and to_user_id == friend_user_id)):
 		print("⚠️ Message not for current conversation, ignoring")
 		return
 	
@@ -339,7 +351,7 @@ func _on_message_received(message: Dictionary) -> void:
 		else:
 			from_username = "Unknown"
 	
-	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+
 	var current_user_id_check = cloud_auth.get_user_id() if cloud_auth else ""
 	var is_from_you = (from_user_id == current_user_id_check)
 	
@@ -423,7 +435,6 @@ func _on_unread_count_updated(count: int) -> void:
 		unread_label.show()
 	else:
 		unread_label.hide()
-
 
 func _on_close_pressed() -> void:
 	"""Close button pressed - hide the panel and emit signal"""
