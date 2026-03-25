@@ -65,6 +65,9 @@ func _ready() -> void:
 		private_chat_system.message_sent_successfully.connect(_on_message_sent)
 	if private_chat_system.has_signal("unread_count_updated"):
 		private_chat_system.unread_count_updated.connect(_on_unread_count_updated)
+	if private_chat_system.has_signal("message_received"):
+		private_chat_system.message_received.connect(_on_message_received)
+		print("✓ Connected to private_chat_system.message_received")
 	
 	# Connect UI signals (with null checks)
 	if send_button:
@@ -115,6 +118,11 @@ func set_current_user(friend: Dictionary) -> void:
 	var friend_username = friend.get("username", "Unknown")
 	
 	print("💬 Chat with: ", friend_username, " (ID: ", friend_user_id, ")")
+	
+	# Switch to the conversation channel for this friend
+	if private_chat_system and friend_user_id != "":
+		private_chat_system.switch_conversation(friend_user_id, friend_username)
+		print("✓ Switched to conversation channel for: ", friend_username)
 	
 	# Update chat header to show the friend's name with avatar
 	if chat_header:
@@ -225,6 +233,11 @@ func _open_conversation(conversation: Dictionary) -> void:
 	
 	print("💬 Opening chat with: ", friend_username, " (ID: ", friend_user_id, ")")
 	
+	# Switch to the conversation channel for this friend
+	if private_chat_system and friend_user_id != "":
+		private_chat_system.switch_conversation(friend_user_id, friend_username)
+		print("✓ Switched to conversation channel for: ", friend_username)
+	
 	# Update chat header
 	if chat_header:
 		chat_header.text = "👤 💬 Chat with " + friend_username
@@ -295,6 +308,60 @@ func _on_messages_loaded(messages: Array) -> void:
 	var scroll_bar = message_scroll.get_v_scroll_bar()
 	if scroll_bar:
 		message_scroll.scroll_vertical = int(scroll_bar.max_value)
+
+
+## Handle real-time message received via WebSocket
+func _on_message_received(message: Dictionary) -> void:
+	print("📨 Real-time message received: ", message.get("content", ""))
+	
+	# Check if this message is for the currently selected conversation
+	var from_user_id = message.get("from_user_id", "")
+	var to_user_id = message.get("to_user_id", "")
+	
+	if current_selected_user.is_empty():
+		print("⚠️ No conversation selected, ignoring real-time message")
+		return
+	
+	var current_user_id = current_selected_user.get("id", "")
+	if not ((from_user_id == current_user_id and to_user_id == private_chat_system.user_system.get_current_user_id()) or \
+			(from_user_id == private_chat_system.user_system.get_current_user_id() and to_user_id == current_user_id)):
+		print("⚠️ Message not for current conversation, ignoring")
+		return
+	
+	# Add the message to the UI
+	var content = message.get("content", "")
+	var timestamp = message.get("created_at", "")
+	var from_username = message.get("from_username", "")
+	
+	if from_username == "":
+		if message.has("from_user") and message.get("from_user"):
+			from_username = message.get("from_user", {}).get("username", "Unknown")
+		else:
+			from_username = "Unknown"
+	
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	var current_user_id_check = cloud_auth.get_user_id() if cloud_auth else ""
+	var is_from_you = (from_user_id == current_user_id_check)
+	
+	# Format timestamp
+	var time_text = ""
+	if timestamp != "":
+		var time_parts = timestamp.split("T")
+		if time_parts.size() > 1:
+			time_text = time_parts[1].split(".")[0]
+	
+	# Create message bubble
+	var bubble = message_bubble_scene.instantiate()
+	bubble.setup_message(content, time_text, is_from_you, from_username)
+	message_container.add_child(bubble)
+	
+	# Scroll to bottom
+	await get_tree().process_frame
+	var scroll_bar = message_scroll.get_v_scroll_bar()
+	if scroll_bar:
+		message_scroll.scroll_vertical = int(scroll_bar.max_value)
+	
+	print("✅ Real-time message added to UI")
 
 
 ## Send message when button pressed

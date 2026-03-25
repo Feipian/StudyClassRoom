@@ -79,7 +79,7 @@ func _add_avatar(username: String) -> void:
 	# Move text content to hbox
 	var temp_vbox = VBoxContainer.new()
 	for child in vbox.get_children():
-		temp_vbox.add_child(child)
+		child.reparent(temp_vbox)
 	
 	hbox.add_child(temp_vbox)
 	

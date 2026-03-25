@@ -18,6 +18,8 @@ var current_conversation_user_id: String = ""
 var current_conversation_username: String = ""
 var current_messages: Array = []
 var current_chat_partner_id: String = ""
+# Store messages for all conversations: {user_id: [messages]}
+var all_conversation_messages: Dictionary = {}
 # Track the last seen message ID for real-time updates (if needed)
 var last_seen_message_id: String = ""
 # record current channel id for WebSocket subscription (if using WebSocket for real-time updates)
@@ -62,32 +64,81 @@ func _process(_delta: float) -> void:
 			# Log when connection is lost
 			if Engine.get_frames_drawn() % 120 == 0:  # Log less frequently
 				print("⚠️ WebSocket is closed - NetworkController should handle reconnection")
-func _fetch_history_for_channel(channel_id: String) -> void:
-	# This is a placeholder for fetching message history for a specific channel if using WebSocket for real-time updates
-	# In a real implementation, you might send a request to the server to get recent messages for this channel
-	print("📜 Fetching message history for channel: ", channel_id)
-	# Example: _send_to_server("fetch_history", {"channel": channel_id})
 
 func switch_conversation(friend_id: String, username: String) -> void:
 	# create a consistent channel ID for WebSocket subscription (if using WebSocket for real-time updates)
 	var ids = [user_system.get_current_user_id(), friend_id]
 	ids.sort()
 	var channel_id = "private_chat_" + ids[0] + "_" + ids[1]
-	print("🔄 Switching conversation to user %s (%s), subscribing to channel: %s" % [friend_id, username, channel_id])
+	print("🔄 Switching conversation to user %s (%s), channel: %s" % [friend_id, username, channel_id])
 	if current_channel_id == channel_id:
-		print("⚠️ Already subscribed to this conversation channel, no action taken")
+		print("⚠️ Already viewing this conversation")
 		return
 
-	# unsubscribe from previous channel if needed (if using WebSocket for real-time updates)
-	if current_channel_id != "":
-		_send_to_server("unsubscribe", {"channel": current_channel_id})
+	# Store old conversation info for reference
+	var old_conversation_user_id = current_conversation_user_id
+
+	# Set current conversation info
+	current_conversation_user_id = friend_id
+	current_conversation_username = username
 	current_channel_id = channel_id
 
-	# fetch history message from pub/sub system if needed (if using WebSocket for real-time updates)
-	_fetch_history_for_channel(channel_id)
+	# Load messages for this conversation
+	if all_conversation_messages.has(friend_id):
+		# Use cached messages
+		current_messages = all_conversation_messages[friend_id].duplicate()
+		print("✅ Loaded %d cached messages for conversation with %s" % [current_messages.size(), username])
+		messages_loaded.emit(current_messages)
+	else:
+		# Load from server
+		load_messages(friend_id)
+	
+	# Note: We don't unsubscribe from other channels anymore
+	# All conversation channels remain active for real-time updates
+	print("✅ Switched to conversation with %s (keeping all subscriptions active)" % username)
 
-	# subscribe to new channel for real-time updates (if using WebSocket for real-time updates)
-	_send_to_server("subscribe", {"channel": channel_id})
+func _subscribe_to_all_conversations(conversations: Array) -> void:
+	"""Subscribe to all conversation channels for real-time updates"""
+	if not socket or socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		print("⚠️ WebSocket not available for subscribing to conversations")
+		return
+	
+	var current_user_id = user_system.get_current_user_id()
+	print("🔄 Subscribing to all conversation channels for user: %s" % current_user_id)
+	
+	for conversation in conversations:
+		var friend_id = conversation.get("other_user_id", 
+			conversation.get("user_id", 
+			conversation.get("id", "")))
+		
+		if friend_id != "":
+			# Subscribe to this conversation channel
+			_send_to_server("subscribe", {
+				"friend_id": friend_id,
+				"current_user_id": current_user_id
+			})
+			print("✅ Subscribed to conversation with: %s" % friend_id)
+
+func _unsubscribe_from_all_conversations(conversations: Array) -> void:
+	"""Unsubscribe from all conversation channels"""
+	if not socket or socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		print("⚠️ WebSocket not available for unsubscribing from conversations")
+		return
+	
+	var current_user_id = user_system.get_current_user_id()
+	print("🔄 Unsubscribing from all conversation channels for user: %s" % current_user_id)
+	
+	for conversation in conversations:
+		var friend_id = conversation.get("other_user_id", 
+			conversation.get("user_id", 
+			conversation.get("id", "")))
+		
+		if friend_id != "":
+			_send_to_server("unsubscribe", {
+				"friend_id": friend_id,
+				"current_user_id": current_user_id
+			})
+			print("✅ Unsubscribed from conversation with: %s" % friend_id)
 
 func _send_to_server(action: String, data: Dictionary) -> void:
 	var payload = {"action": action}
@@ -96,16 +147,79 @@ func _send_to_server(action: String, data: Dictionary) -> void:
 	socket.send_text(json_str)
 	print("📡 Sent to server: ", json_str)
 
-func _on_data_received(data: String) -> void:
-	# format WebSocket message
-	var parse_data = JSON.parse_string(data)
-	if parse_data is Dictionary and parse_data.has("message"):
-		var message = parse_data["message"]
-		print("📩 New message received via WebSocket: ", message)
-		message_received.emit(message)
-	else:
-		print("⚠️ Received unrecognized data via WebSocket: ", data)
+func _add_message_to_local(message_data: Dictionary) -> void:
+	# Add a message to the appropriate conversation's message array
+	var from_user_id = message_data.get("from_user_id", "")
+	var to_user_id = message_data.get("to_user_id", "")
+	var current_user_id = user_system.get_current_user_id()
 	
+	# Determine which conversation this message belongs to
+	var conversation_partner = from_user_id if from_user_id != current_user_id else to_user_id
+	
+	# Initialize array if it doesn't exist
+	if not all_conversation_messages.has(conversation_partner):
+		all_conversation_messages[conversation_partner] = []
+	
+	# Check if message already exists (avoid duplicates)
+	var message_id = message_data.get("id", "")
+	var already_exists = false
+	for existing_msg in all_conversation_messages[conversation_partner]:
+		if existing_msg.get("id", "") == message_id:
+			already_exists = true
+			break
+	
+	if not already_exists:
+		all_conversation_messages[conversation_partner].append({
+			"id": message_id,
+			"from_user_id": from_user_id,
+			"to_user_id": to_user_id,
+			"content": message_data.get("content", ""),
+			"is_read": message_data.get("is_read", false),
+			"created_at": message_data.get("created_at", ""),
+			"from_user": null,
+			"from_username": message_data.get("from_username", "")
+		})
+		print("📝 Added message to conversation %s: %s" % [conversation_partner, message_data.get("content", "")])
+	
+	# Update current_messages if this is for the current conversation
+	if conversation_partner == current_conversation_user_id:
+		current_messages = all_conversation_messages[conversation_partner].duplicate()
+		messages_loaded.emit(current_messages)
+
+func _on_data_received(data: String) -> void:
+	# Handle WebSocket message from backend
+	print("🔄 _on_data_received called with data: ", data)
+	var parse_data = JSON.parse_string(data)
+	if parse_data is Dictionary:
+		var msg_type = parse_data.get("type", "")
+		print("📨 Message type: ", msg_type)
+		if msg_type == "new_message":
+			var message = parse_data.get("message", {})
+			if message is Dictionary:
+				print("📩 New message received via WebSocket: ", message.get("content", ""))
+				print("   From: ", message.get("from_user_id", ""), " To: ", message.get("to_user_id", ""))
+				print("   Current conversation: ", current_conversation_user_id)
+				print("   Current user: ", user_system.get_current_user_id())
+				
+				# Add the received message to local messages if it's for current conversation
+				var from_user_id = message.get("from_user_id", "")
+				var to_user_id = message.get("to_user_id", "")
+				
+				# Always add the received message to local messages for persistence
+				# This ensures messages are available when switching conversations
+				_add_message_to_local(message)
+				print("✅ Added message to local array")
+				
+				# Emit signal for all received messages (UI will filter if needed)
+				message_received.emit(message)
+				print("📢 Emitted message_received signal")
+			else:
+				print("⚠️ Invalid message format in WebSocket data")
+		else:
+			print("⚠️ Unknown message type: ", msg_type)
+	else:
+		print("⚠️ Failed to parse WebSocket data as JSON")
+
 
 ## Get cloud auth system
 func _get_cloud_auth() -> Node:
@@ -118,8 +232,8 @@ func _get_cloud_auth() -> Node:
 ## Send a private message
 func send_message(to_user_id: String, content: String) -> void:
 	
-	var cloud_auth = _get_cloud_auth()
-	if not cloud_auth or cloud_auth.get_token() == "":
+	var auth = _get_cloud_auth()
+	if not auth or auth.get_token() == "":
 		print("❌ Not authenticated - cannot send message")
 		return
 	
@@ -135,14 +249,33 @@ func send_message(to_user_id: String, content: String) -> void:
 
 	# Try WebSocket first for real-time updates
 	if socket and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		var auth_system = _get_cloud_auth()
+		var from_user_id = ""
+		if auth_system:
+			from_user_id = auth_system.get_user_id() if auth_system.has_method("get_user_id") else user_system.get_current_user_id()
+		
 		var payload = {
 			"action": "send_message",
+			"from_user_id": from_user_id,
 			"to_user_id": to_user_id,
 			"content": content
 		}
 		var json_str = JSON.stringify(payload)
 		_send_to_server("send_message", payload)
 		print("📡 Sent via WebSocket: ", json_str)
+		
+		# For WebSocket, we assume success and add to local messages immediately
+		# The backend will save it to database
+		_add_message_to_local({
+			"id": "temp_" + str(Time.get_unix_time_from_system()),
+			"from_user_id": from_user_id,
+			"to_user_id": to_user_id,
+			"content": content,
+			"is_read": false,
+			"created_at": Time.get_datetime_string_from_system(),
+			"from_username": user_system.get_current_username() if user_system.has_method("get_current_username") else ""
+		})
+		message_sent_successfully.emit()
 	else:
 		print("⚠️ WebSocket not available (state: ", socket_state, "), falling back to HTTP")
 		# Fallback to HTTP API
@@ -190,8 +323,8 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 		var parsed = _parse_json(response_text)
 		var messages_data = parsed.get("data", []) if parsed else []
 		
-		# Convert to local format
-		current_messages.clear()
+		# Store messages for this conversation
+		var conversation_messages = []
 		for msg in messages_data:
 			# Preserve nested from_user object if the backend provides it so the UI
 			# can show the sender's username without extra lookups.
@@ -200,7 +333,7 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 			if from_user_obj and typeof(from_user_obj) == TYPE_DICTIONARY:
 				from_username = from_user_obj.get("username", "")
 
-			current_messages.append({
+			var message_dict = {
 				"id": msg.get("id", ""),
 				"from_user_id": msg.get("from_user_id", ""),
 				"to_user_id": msg.get("to_user_id", ""),
@@ -209,9 +342,16 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 				"created_at": msg.get("created_at", ""),
 				"from_user": from_user_obj,
 				"from_username": from_username
-			})
+			}
+			conversation_messages.append(message_dict)
 		
-		print("✅ Loaded %d messages" % current_messages.size())
+		# Store in all_conversation_messages
+		all_conversation_messages[current_conversation_user_id] = conversation_messages
+		
+		# Update current_messages
+		current_messages = conversation_messages.duplicate()
+		
+		print("✅ Loaded %d messages for conversation %s" % [current_messages.size(), current_conversation_user_id])
 		messages_loaded.emit(current_messages)
 		
 		# Mark messages as read
@@ -243,6 +383,10 @@ func _on_conversations_loaded(_result: int, response_code: int, _headers: Packed
 		var conversations = parsed.get("data", []) if parsed else []
 		
 		print("✅ Loaded %d conversations" % conversations.size())
+		
+		# Subscribe to all conversation channels for real-time updates
+		_subscribe_to_all_conversations(conversations)
+		
 		conversations_loaded.emit(conversations)
 	else:
 		var parsed = _parse_json(response_text)

@@ -1,21 +1,26 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"context"
+	"sort"
+	"sync"
 
 	"github.com/feipian/learning-classroom-backend/internal/api"
 	"github.com/feipian/learning-classroom-backend/internal/database"
+	"github.com/feipian/learning-classroom-backend/internal/models"
 	"github.com/feipian/learning-classroom-backend/pkg/middleware"
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v4"
 
 	"github.com/go-redis/redis/v8"
 	"github.com/gorilla/websocket"
+	"gorm.io/gorm"
 )
 
 func min(a, b int) int {
@@ -32,7 +37,8 @@ var (
 )
 
 
-func handleConnections(w http.ResponseWriter, r *http.Request) {
+func handleConnections(db *gorm.DB) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 	ws, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("❌ WebSocket upgrade error: %v", err)
@@ -41,22 +47,11 @@ func handleConnections(w http.ResponseWriter, r *http.Request) {
 	log.Printf("✅ New WebSocket connection established connected from %s", r.RemoteAddr)
 	defer ws.Close()
 
-	// Subscribe to a Redis channel called "private_chat"
-	pubsub := rdb.Subscribe(ctx, "private_chat")
-	ch := pubsub.Channel()
+	// Track active subscriptions for this connection
+	activeSubscriptions := make(map[string]*redis.PubSub)
+	subscriptionMutex := &sync.Mutex{}
 
-	// Listen from the Redis channel and send to users
-	go func() {
-		for msg := range ch {
-			log.Printf("📩 Received message from Redis channel: %s", msg.Payload)
-			if err := ws.WriteMessage(websocket.TextMessage, []byte(msg.Payload)); err != nil {
-				log.Printf("❌ WebSocket error: %v", err)
-				return
-			}
-		}
-	}()
-
-	// Listen from user messages and publish to Redis
+	// Listen from user messages and handle subscriptions/publications
 	for {
 		_, msg, err := ws.ReadMessage()
 		if err != nil {
@@ -64,11 +59,151 @@ func handleConnections(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		log.Printf("📨 Received WebSocket message: %s", string(msg))
-		// Publish the message to the Redis channel
-		if err := rdb.Publish(ctx, "private_chat", string(msg)).Err(); err != nil {
-			log.Printf("❌ Redis publish error: %v", err)
+		
+		// Parse the message
+		var payload map[string]interface{}
+		if err := json.Unmarshal(msg, &payload); err != nil {
+			log.Printf("❌ Failed to parse WebSocket message: %v", err)
+			continue
+		}
+		
+		// Handle different message types
+		action, ok := payload["action"].(string)
+		if !ok {
+			log.Printf("❌ Invalid message format: missing action")
+			continue
+		}
+		log.Printf("🔍 WebSocket action: %s", action)
+		
+		switch action {
+		case "subscribe":
+			friendID, ok := payload["friend_id"].(string)
+			if !ok {
+				log.Printf("❌ Invalid subscribe payload: missing friend_id")
+				continue
+			}
+			
+			// We need to know the current user ID for this connection
+			// For now, we'll require it to be sent, but ideally this should come from authentication
+			currentUserID, ok := payload["current_user_id"].(string)
+			if !ok {
+				log.Printf("❌ Invalid subscribe payload: missing current_user_id")
+				continue
+			}
+			
+			// Create channel name (consistent ordering)
+			users := []string{currentUserID, friendID}
+			sort.Strings(users)
+			channel := fmt.Sprintf("private_chat_%s_%s", users[0], users[1])
+			
+			subscriptionMutex.Lock()
+			// Check if already subscribed
+			if _, exists := activeSubscriptions[channel]; exists {
+				log.Printf("⚠️ Already subscribed to channel: %s", channel)
+				subscriptionMutex.Unlock()
+				continue
+			}
+			
+			// Subscribe to the channel
+			pubsub := rdb.Subscribe(ctx, channel)
+			activeSubscriptions[channel] = pubsub
+			subscriptionMutex.Unlock()
+			
+			// Start listening to this channel
+			go func(ch string, ps *redis.PubSub) {
+				channel := ps.Channel()
+				for msg := range channel {
+					log.Printf("📩 Received message from channel %s: %s", ch, msg.Payload)
+					if err := ws.WriteMessage(websocket.TextMessage, []byte(msg.Payload)); err != nil {
+						log.Printf("❌ WebSocket error sending to channel %s: %v", ch, err)
+						return
+					}
+				}
+			}(channel, pubsub)
+			
+			log.Printf("✅ Subscribed to channel: %s (users: %s <-> %s)", channel, currentUserID, friendID)
+			
+		case "unsubscribe":
+			friendID, ok := payload["friend_id"].(string)
+			if !ok {
+				log.Printf("❌ Invalid unsubscribe payload: missing friend_id")
+				continue
+			}
+			
+			currentUserID, ok := payload["current_user_id"].(string)
+			if !ok {
+				log.Printf("❌ Invalid unsubscribe payload: missing current_user_id")
+				continue
+			}
+			
+			// Create channel name (consistent ordering)
+			users := []string{currentUserID, friendID}
+			sort.Strings(users)
+			channel := fmt.Sprintf("private_chat_%s_%s", users[0], users[1])
+			
+			subscriptionMutex.Lock()
+			if pubsub, exists := activeSubscriptions[channel]; exists {
+				pubsub.Close()
+				delete(activeSubscriptions, channel)
+				log.Printf("✅ Unsubscribed from channel: %s", channel)
+			} else {
+				log.Printf("⚠️ Not subscribed to channel: %s", channel)
+			}
+			subscriptionMutex.Unlock()
+			
+		case "send_message":
+			// Extract message data
+			toUserID, ok1 := payload["to_user_id"].(string)
+			content, ok2 := payload["content"].(string)
+			fromUserID, ok3 := payload["from_user_id"].(string)
+			
+			if !ok1 || !ok2 || !ok3 {
+				log.Printf("❌ Invalid send_message payload")
+				continue
+			}
+			
+			// Create message in database (similar to HTTP endpoint)
+			message := models.Message{
+				FromUserID: fromUserID,
+				ToUserID:   toUserID,
+				Content:    content,
+				IsRead:     false,
+			}
+			
+			if result := db.Create(&message); result.Error != nil {
+				log.Printf("❌ Failed to save WebSocket message: %v", result.Error)
+				continue
+			}
+			
+			log.Printf("💬 WebSocket message sent from %s to %s (ID: %s)", fromUserID, toUserID, message.ID)
+			
+			// Create channel name (consistent ordering)
+			users := []string{fromUserID, toUserID}
+			sort.Strings(users)
+			channelName := fmt.Sprintf("private_chat_%s_%s", users[0], users[1])
+			
+			// Publish the created message to the specific conversation channel
+			messageJSON, _ := json.Marshal(map[string]interface{}{
+				"type": "new_message",
+				"message": message,
+			})
+			if err := rdb.Publish(ctx, channelName, string(messageJSON)).Err(); err != nil {
+				log.Printf("❌ Redis publish error: %v", err)
+			}
+			
+		default:
+			log.Printf("⚠️ Unknown action: %s", action)
 		}
 	}
+	
+	// Clean up subscriptions when connection closes
+	subscriptionMutex.Lock()
+	for channel, pubsub := range activeSubscriptions {
+		pubsub.Close()
+		log.Printf("🧹 Cleaned up subscription for channel: %s", channel)
+	}
+	subscriptionMutex.Unlock()
+}
 }
 
 func main() {
@@ -140,10 +275,11 @@ func main() {
 	e.Use(middleware.LoggingMiddleware())
 
 	// connect to websocket
+	wsHandler := handleConnections(db)
 	e.GET("/ws", func(c echo.Context) error {
-        handleConnections(c.Response().Writer, c.Request())
-        return nil
-    })
+		wsHandler(c.Response().Writer, c.Request())
+		return nil
+	})
 	// Health check
 	e.GET("/health", func(c echo.Context) error {
 		return c.JSON(200, map[string]string{"status": "ok"})

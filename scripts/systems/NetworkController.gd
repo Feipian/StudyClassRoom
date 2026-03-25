@@ -109,20 +109,15 @@ var reconnect_timmer : float = 0.0
 const reconnect_Delay : float = 5.0 # try reconnect every 5 seconds
 
 func _process(_delta: float) -> void:
-	socket.poll()
+	# Don't poll the WebSocket here - let PrivateChatSystem handle WebSocket polling
+	# socket.poll()  # Commented out to avoid conflicts with PrivateChatSystem
+	
 	var state = socket.get_ready_state()
 	match state:
 		WebSocketPeer.STATE_OPEN:
 			reconnect_timmer = 0.0
-			while socket.get_available_packet_count():
-				var packet = socket.get_packet()
-				if socket.was_string_packet():
-					# Handle incoming messages from the backend if needed
-					var packet_text = packet.get_string_from_utf8()
-					print("Received from backend: ", packet_text)
-					handle_backend_message(packet_text)
-				else:
-					print("get binary packet of size: %d bytes" % packet.size())
+			# Don't handle packets here - let PrivateChatSystem handle WebSocket messages
+			pass
 		WebSocketPeer.STATE_CONNECTING:
 			print("WebSocket connecting...")
 		WebSocketPeer.STATE_CLOSED:
