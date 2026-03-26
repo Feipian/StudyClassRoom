@@ -419,7 +419,9 @@ func _on_conversations_loaded(_result: int, response_code: int, _headers: Packed
 	if response_code == 200:
 		var parsed = _parse_json(response_text)
 		var conversations = parsed.get("data", []) if parsed else []
-		
+		# handle null case for conversations
+		if conversations == null:
+			conversations = []
 		print("✅ Loaded %d conversations" % conversations.size())
 		
 		# Subscribe to all conversation channels for real-time updates
