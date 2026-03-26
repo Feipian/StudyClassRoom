@@ -783,6 +783,31 @@ func SendMessage(db *gorm.DB) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Cannot send message to yourself"})
 		}
 
+		// ============ FRIENDSHIP & MESSAGE LIMIT CHECK ============
+		// Check if users are friends
+		var friendship models.Friendship
+		isFriend := db.Where(
+			"(user_id = ? AND friend_user_id = ?) OR (user_id = ? AND friend_user_id = ?)",
+			senderID, req.ToUserID, req.ToUserID, senderID,
+		).Where("status = ?", "accepted").First(&friendship).RowsAffected > 0
+		
+		if !isFriend {
+			// Not friends - check message limit (3 messages max for non-friends)
+			const MAX_MESSAGES_NON_FRIENDS = 3
+			var messageCount int64
+			db.Model(&models.Message{}).
+				Where("from_user_id = ? AND to_user_id = ?", senderID, req.ToUserID).
+				Count(&messageCount)
+			
+			if messageCount >= MAX_MESSAGES_NON_FRIENDS {
+				log.Printf("⚠️ Non-friend message limit reached: %s -> %s (count: %d)", senderID, req.ToUserID, messageCount)
+				return c.JSON(http.StatusForbidden, map[string]string{
+					"error": "You can only send 3 messages to non-friends. Limit reached. Please add them as a friend.",
+				})
+			}
+		}
+		// ============ END FRIENDSHIP & MESSAGE LIMIT CHECK ============
+
 		// Create message
 		message := models.Message{
 			FromUserID: senderID,

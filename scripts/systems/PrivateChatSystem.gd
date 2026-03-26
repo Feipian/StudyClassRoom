@@ -7,6 +7,7 @@ signal messages_loaded(messages: Array)
 signal conversations_loaded(conversations: Array)
 signal unread_count_updated(count: int)
 signal message_sent_successfully
+signal message_send_failed(error_message: String)
 # use this signal to notify UI of new incoming messages in real-time (if implemented)
 signal message_received(new_message: Dictionary)
 
@@ -227,6 +228,10 @@ func _on_data_received(data: String) -> void:
 					print("🔇 Skipped emitting signal for duplicate message")
 			else:
 				print("⚠️ Invalid message format in WebSocket data")
+		elif msg_type == "error":
+			var error_msg = parse_data.get("message", "Unknown error")
+			print("❌ WebSocket error received: ", error_msg)
+			message_send_failed.emit(error_msg)
 		else:
 			print("⚠️ Unknown message type: ", msg_type)
 	else:
@@ -301,6 +306,7 @@ func _on_message_sent(_result: int, response_code: int, _headers: PackedStringAr
 		var parsed = _parse_json(response_text)
 		var error_msg = parsed.get("error", "Failed to send message") if parsed else response_text
 		print("❌ Failed to send message: ", error_msg)
+		message_send_failed.emit(error_msg)
 
 
 ## Load messages with a specific user

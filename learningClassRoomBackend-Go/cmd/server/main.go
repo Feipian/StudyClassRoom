@@ -162,6 +162,35 @@ func handleConnections(db *gorm.DB) func(w http.ResponseWriter, r *http.Request)
 				continue
 			}
 			
+			// ============ FRIENDSHIP & MESSAGE LIMIT CHECK ============
+			// Check if users are friends
+			var friendship models.Friendship
+			isFriend := db.Where(
+				"(user_id = ? AND friend_user_id = ?) OR (user_id = ? AND friend_user_id = ?)",
+				fromUserID, toUserID, toUserID, fromUserID,
+			).Where("status = ?", "accepted").First(&friendship).RowsAffected > 0
+			
+			if !isFriend {
+				// Not friends - check message limit (3 messages max for non-friends)
+				const MAX_MESSAGES_NON_FRIENDS = 3
+				var messageCount int64
+				db.Model(&models.Message{}).
+					Where("from_user_id = ? AND to_user_id = ?", fromUserID, toUserID).
+					Count(&messageCount)
+				
+				if messageCount >= MAX_MESSAGES_NON_FRIENDS {
+					log.Printf("⚠️ Non-friend message limit reached: %s -> %s (count: %d)", fromUserID, toUserID, messageCount)
+					// Send error response back to client via WebSocket
+					errorJSON, _ := json.Marshal(map[string]interface{}{
+						"type": "error",
+						"message": fmt.Sprintf("You can only send 3 messages to non-friends. Limit reached. Please add them as a friend."),
+					})
+					ws.WriteMessage(websocket.TextMessage, errorJSON)
+					continue
+				}
+			}
+			// ============ END FRIENDSHIP & MESSAGE LIMIT CHECK ============
+			
 			// Create message in database (similar to HTTP endpoint)
 			message := models.Message{
 				FromUserID: fromUserID,
@@ -182,10 +211,22 @@ func handleConnections(db *gorm.DB) func(w http.ResponseWriter, r *http.Request)
 			sort.Strings(users)
 			channelName := fmt.Sprintf("private_chat_%s_%s", users[0], users[1])
 			
-			// Publish the created message to the specific conversation channel
+			// Get sender username for avatar display
+			var sender models.User
+			db.Where("id = ?", fromUserID).First(&sender)
+			
+			// Publish the created message to the specific conversation channel with sender username
 			messageJSON, _ := json.Marshal(map[string]interface{}{
 				"type": "new_message",
-				"message": message,
+				"message": map[string]interface{}{
+					"id": message.ID,
+					"from_user_id": message.FromUserID,
+					"to_user_id": message.ToUserID,
+					"content": message.Content,
+					"is_read": message.IsRead,
+					"created_at": message.CreatedAt,
+					"from_username": sender.Username,
+				},
 			})
 			if err := rdb.Publish(ctx, channelName, string(messageJSON)).Err(); err != nil {
 				log.Printf("❌ Redis publish error: %v", err)

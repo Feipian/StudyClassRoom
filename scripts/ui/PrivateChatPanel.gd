@@ -72,6 +72,9 @@ func _ready() -> void:
 	if private_chat_system.has_signal("message_received"):
 		private_chat_system.message_received.connect(_on_message_received)
 		print("✓ Connected to private_chat_system.message_received")
+	if private_chat_system.has_signal("message_send_failed"):
+		private_chat_system.message_send_failed.connect(_on_message_send_failed)
+		print("✓ Connected to private_chat_system.message_send_failed")
 	
 	# Connect UI signals (with null checks)
 	if send_button:
@@ -470,6 +473,65 @@ func _on_message_sent() -> void:
 	# Don't reload messages here - WebSocket real-time updates handle displaying the message
 	# Reloading would cause duplicates since the message already appeared via WebSocket
 	pass
+
+
+func _on_message_send_failed(error_message: String) -> void:
+	"""Handle message send failures - show user friendly error messages"""
+	print("❌ Message send failed: ", error_message)
+	
+	var user_friendly_message = ""
+	
+	# Check the error message type and provide appropriate user feedback
+	if "message limit" in error_message.to_lower() or "exceeded" in error_message.to_lower():
+		# Non-friend message limit exceeded
+		var friend_name = current_selected_user.get("username", "this user")
+		user_friendly_message = """
+❌ Message Limit Reached
+
+You have reached the 3-message limit with %s (not a friend yet).
+
+💡 To send more messages, you need to add %s as a friend first!
+
+Would you like to send a friend request?
+""" % [friend_name, friend_name]
+	elif "not friends" in error_message.to_lower():
+		# Not friends error
+		var friend_name = current_selected_user.get("username", "this user")
+		user_friendly_message = """
+⚠️ Not Friends Yet
+
+You can only send 3 messages to %s before adding them as a friend.
+
+💡 Add %s as a friend to unlock unlimited messaging!
+""" % [friend_name, friend_name]
+	else:
+		# Generic error
+		user_friendly_message = """
+❌ Error: %s
+
+Please try again or check your connection.
+""" % error_message
+	
+	# Show error in chat header (temporary)
+	if chat_header:
+		chat_header.text = "❌ " + error_message
+		# Reset after 4 seconds
+		await get_tree().create_timer(4.0).timeout
+		if current_selected_user:
+			var friend_name = current_selected_user.get("username", "Unknown")
+			chat_header.text = "👤 💬 Chat with " + friend_name
+	
+	# Optionally: Add error message to chat UI as a system message
+	# This shows the user the error directly in the chat
+	var error_bubble = message_bubble_scene.instantiate()
+	error_bubble.setup_message(user_friendly_message, "", false, "⚠️ System")
+	message_container.add_child(error_bubble)
+	
+	# Scroll to show the error
+	await get_tree().process_frame
+	var scroll_bar = message_scroll.get_v_scroll_bar()
+	if scroll_bar:
+		message_scroll.scroll_vertical = int(scroll_bar.max_value)
 
 
 func _on_unread_count_updated(count: int) -> void:
