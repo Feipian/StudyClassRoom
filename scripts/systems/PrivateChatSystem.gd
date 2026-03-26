@@ -314,7 +314,7 @@ func load_messages(user_id: String, limit: int = 50) -> void:
 	print("📧 Loading messages with user %s..." % user_id)
 	
 	# Check if we have cached messages for this conversation
-	if all_conversation_messages.has(user_id):
+	if all_conversation_messages.has(user_id) and all_conversation_messages[user_id].size() > 0:
 		# Use cached messages (from WebSocket or previous loads)
 		current_messages = all_conversation_messages[user_id].duplicate()
 		print("✅ Using %d cached messages for user %s" % [current_messages.size(), user_id])
@@ -339,11 +339,20 @@ func _on_messages_loaded(_result: int, response_code: int, _headers: PackedStrin
 		# Get existing messages for this conversation (from WebSocket or cache)
 		var existing_messages = all_conversation_messages.get(current_conversation_user_id, [])
 		var existing_ids = {}
+
+		# handle existing_message is null case
+		if existing_messages == null:
+			existing_messages = []
+
 		for msg in existing_messages:
 			existing_ids[msg.get("id", "")] = true
 		
 		# Merge new messages from HTTP, skipping duplicates
 		var merged_messages = existing_messages.duplicate()
+
+		if messages_data == null:
+			messages_data = []
+
 		for msg in messages_data:
 			var msg_id = msg.get("id", "")
 			
