@@ -25,6 +25,8 @@ var current_user_data: Dictionary = {}
 var is_ready: bool = false  # Flag to track initialization status
 var active_requests: Array = []  # Keep HTTPRequest nodes alive!
 
+var friendship_cache: Dictionary = {}  # Cache for friendship status to reduce redundant checks
+var CACHE_TTL: int = 300  # Cache Time-To-Live in seconds (5 minutes)
 
 func _ready() -> void:
 	print("☁️ CloudAuthSystem initialized - Backend: ", BACKEND_URL)
@@ -74,6 +76,63 @@ func _on_register_complete(_result: int, response_code: int, _headers: PackedStr
 		print("❌ Registration failed: ", error_msg)
 		auth_failed.emit(str(error_msg))
 
+## Check friendShip status between current user and another user
+
+func check_friendship(current_user_id: String, friend_user_id: String) -> bool:
+	var cache_key = _make_cache_key(current_user_id, friend_user_id)
+	
+	# Check cache first
+	if friendship_cache.has(cache_key):
+		var cached = friendship_cache[cache_key]
+		if Time.get_ticks_msec() - cached["timestamp"] < CACHE_TTL * 1000:
+			print("✅ Using cached friendship status for ", cache_key)
+			return cached["is_friend"]
+		else:
+			friendship_cache.erase(cache_key)
+	
+	# Cache miss - query backend
+	var http = HTTPRequest.new()
+	add_child(http)
+	
+	var url = BACKEND_URL + "/friends/check"
+	var headers = [
+		"Content-Type: application/json",
+		"Authorization: Bearer " + get_token()
+]
+	var body = JSON.stringify({
+	"user_id": current_user_id,
+	"friend_id": friend_user_id
+	})
+	
+	http.request(url, headers, HTTPClient.METHOD_POST, body)
+	var result = await http.request_completed
+	http.queue_free()
+	
+	var is_friend = false
+	if result[1] == 200:
+		var parsed = _parse_json(result[3].get_string_from_utf8())
+		is_friend = parsed.get("is_friend", false)
+		print("✅ Friendship check result: ", is_friend)
+	else:
+		print("⚠️ Failed to check friendship: HTTP ", result[1])
+	
+	friendship_cache[cache_key] = {
+		"is_friend": is_friend,
+		"timestamp": Time.get_ticks_msec()
+}
+	
+	return is_friend
+
+func _make_cache_key(user1: String, user2: String) -> String:
+	# Create a consistent key regardless of order
+	var ids = [user1, user2]
+	ids.sort()
+	return ids[0] + "_" + ids[1]
+
+func clear_friendship_cache() -> void:
+	"""Clear the friendship cache (call on logout)"""
+	friendship_cache.clear()
+	print("🗑️ Friendship cache cleared")
 
 ## Login user and receive JWT token
 func login_user(username: String, password: String) -> void:

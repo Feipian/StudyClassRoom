@@ -28,6 +28,8 @@ var current_channel_id: String = ""
 # Active requests tracker (prevent garbage collection)
 var active_requests: Array = []
 
+var is_friend: bool = false # For determent two user is friend or not
+
 var is_ready: bool = false
 # Use WebSocketClient to match NetworkController.socket (concrete client instance)
 var socket = null

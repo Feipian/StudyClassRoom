@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"time"
+	// "unicode"
 
 	"github.com/feipian/learning-classroom-backend/internal/auth"
 	"github.com/feipian/learning-classroom-backend/internal/models"
@@ -1034,4 +1035,34 @@ func GetUnreadCount(db *gorm.DB) echo.HandlerFunc {
 			"unread_count": unreadCount,
 		})
 	}
+}
+
+// Add this endpoint
+
+func CheckFriendship(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		var req struct {
+			UserID   string `json:"user_id"`
+			FriendID string `json:"friend_id"`
+		}
+		log.Printf("🔍 CHECK FRIENDSHIP REQUEST: %v", req)
+		if err := c.Bind(&req); err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{
+				"error": "Invalid request",
+			})
+		}
+		
+		userId1, userId2 := req.UserID, req.FriendID
+		if userId1 > userId2 {
+			userId1, userId2 = userId2, userId1
+		}
+
+        var friendship models.Friendship
+    err := db.Where("user_id_1 = ? AND user_id_2 = ?", userId1, userId2).First(&friendship).Error
+    isFriend := err == nil
+
+        return c.JSON(http.StatusOK, map[string]bool{
+            "is_friend": isFriend,
+        })
+    }
 }

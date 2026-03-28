@@ -33,7 +33,10 @@ signal messages_loaded(messages: Array)
 # Track toggle state
 var is_conversation_visible: bool = false
 var last_clicked_friend_id: String = ""
+var current_chat_is_friend: Variant = null  # unknown until checked
+var non_friend_sent_counts: Dictionary = {}  # friend_id -> sent count
 
+var NON_FRIEND_MESSAGE_LIMIT: int = 3 # Max messages allowed to non-friends
 
 func _ready() -> void:
 	# Connect to message receive websocket
@@ -127,12 +130,6 @@ func set_current_user(friend: Dictionary) -> void:
 	# Try both "user_id" and "id" keys since different sources use different names
 	var friend_username = friend.get("username", "Unknown")
 	
-	print("💬 Chat with: ", friend_username, " (ID: ", friend_user_id, ")")
-	
-	# Switch to the conversation channel for this friend
-	if private_chat_system and friend_user_id != "":
-		private_chat_system.switch_conversation(friend_user_id, friend_username)
-		print("✓ Switched to conversation channel for: ", friend_username)
 	
 	# Update chat header to show the friend's name with avatar
 	if chat_header:
@@ -153,10 +150,33 @@ func set_current_user(friend: Dictionary) -> void:
 		message_input.clear()
 	else:
 		print("⚠️ WARNING: message_input is null!")
+
+	print("💬 Chat with: ", friend_username, " (ID: ", friend_user_id, ")")
+	# Switch to the conversation channel for this friend
+	if private_chat_system and friend_user_id != "":
+		private_chat_system.switch_conversation(friend_user_id, friend_username)
+		print("✓ Switched to conversation channel for: ", friend_username)
 	
+	
+	# Limit messages for non-friends
+	_resolve_friendship_and_apply(friend_user_id, friend_username)
 	# Note: switch_conversation() already calls load_messages() internally
 	# so we don't need to call it again here
 
+
+func _resolve_friendship_and_apply(friend_user_id: String, friend_username: String) -> void:
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	if not cloud_auth:
+		current_chat_is_friend = null
+		return
+
+	var my_user_id = cloud_auth.get_user_id()
+	current_chat_is_friend = await cloud_auth.check_friendship(my_user_id, friend_user_id)
+
+	if not non_friend_sent_counts.has(friend_user_id):
+		non_friend_sent_counts[friend_user_id] = 0
+
+	_update_chat_restriction_ui(friend_user_id, friend_username)
 
 func _on_conversations_loaded(convs: Array) -> void:
 	"""Display list of friends to chat with"""
@@ -226,11 +246,28 @@ func _create_friend_item(username: String, last_message: String, unread: int, co
 
 ## Open a conversation with a friend from the list
 func _open_conversation(conversation: Dictionary) -> void:
-	# Get user ID from conversation
-	var friend_user_id = conversation.get("other_user_id", 
-		conversation.get("user_id", 
+	var friend_user_id = conversation.get("other_user_id",
+		conversation.get("user_id",
 		conversation.get("id", "")))
 	var friend_username = conversation.get("username", "Unknown")
+
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	if not cloud_auth:
+		print("⚠️ CloudAuthSystem not found")
+		return
+
+	var my_user_id = cloud_auth.get_user_id()
+	current_chat_is_friend = await cloud_auth.check_friendship(my_user_id, friend_user_id)
+
+	if not non_friend_sent_counts.has(friend_user_id):
+		non_friend_sent_counts[friend_user_id] = 0
+
+	# _update_chat_restriction_ui(friend_user_id, friend_username)
+
+	if not current_chat_is_friend:
+		print("⚠️ You are not friends with ", friend_username, ". Only 3 messages allowed.")
+	
+	# existing open conversation logic continues here...
 	
 	print("💬 Opening chat with: ", friend_username, " (ID: ", friend_user_id, ")")
 	
@@ -288,6 +325,17 @@ func _open_conversation(conversation: Dictionary) -> void:
 	# Note: switch_conversation() already calls load_messages() internally
 	# so we don't need to call it again here
 
+func _update_chat_restriction_ui(friend_user_id: String, friend_username: String) -> void:
+	if current_chat_is_friend:
+		send_button.disabled = false
+		message_input.editable = true
+		message_input.placeholder_text = "Type a message..."
+		return
+
+	# avoid send message if not friend when 3 messages already sent
+	send_button.disabled = true
+	message_input.editable = false
+	message_input.placeholder_text = "You are not friends with %s. Only %d messages allowed." % [friend_username, NON_FRIEND_MESSAGE_LIMIT]
 
 func _on_messages_loaded(messages: Array) -> void:
 	print("📧 Messages loaded: ", messages.size())
@@ -308,7 +356,22 @@ func _on_messages_loaded(messages: Array) -> void:
 		# Try fallback paths
 		friend_username = current_selected_user.get("other_username", 
 			current_selected_user.get("name", "Unknown"))
-	
+	var friend_user_id = current_selected_user.get("other_user_id", 
+		current_selected_user.get("user_id", 
+		current_selected_user.get("id", "")))
+
+	# Non-friend message restriction check
+	if not current_chat_is_friend:
+		var sent_count =0
+		for msg in messages:
+			var from_user_id = msg.get("from_user_id", "")
+			if from_user_id == current_user_id:
+				sent_count += 1
+			if sent_count >= NON_FRIEND_MESSAGE_LIMIT:
+				break
+		if sent_count >= NON_FRIEND_MESSAGE_LIMIT:
+			_update_chat_restriction_ui(friend_user_id, friend_username)	
+
 	# Display each message
 	for msg in messages:
 		var from_user_id = msg.get("from_user_id", "")
@@ -411,7 +474,7 @@ func _on_message_received(message: Dictionary) -> void:
 	if timestamp != "":
 		var time_parts = timestamp.split("T")
 		if time_parts.size() > 1:
-			time_text = time_parts[1].split(".")[0]
+			time_text = time_parts[1].split(".")[0]  # Get HH:MM:SS
 	
 	# Create message bubble
 	var bubble = message_bubble_scene.instantiate()
@@ -555,19 +618,3 @@ func _process(_delta: float) -> void:
 		#pass  # Handle disconnection if needed
 	## Could add auto-refresh here if desired
 	pass
-
-
-#func _on_refresh_timer_timeout() -> void:
-	#"""Periodic refresh: update unread count and reload current conversation if open."""
-	## Refresh unread count for badge
-	#if private_chat_system:
-		#private_chat_system.get_unread_count()
-#
-	## If a conversation is currently open, reload its messages so incoming
-	## messages appear for the recipient without manual refresh.
-	#if not current_selected_user.is_empty():
-		#var user_id = current_selected_user.get("other_user_id",
-			#current_selected_user.get("user_id",
-			#current_selected_user.get("id", "")))
-		#if user_id and user_id != "":
-			#private_chat_system.load_messages(user_id)

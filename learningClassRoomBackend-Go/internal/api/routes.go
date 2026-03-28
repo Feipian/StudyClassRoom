@@ -50,6 +50,7 @@ func SetupRoutes(e *echo.Echo, db *gorm.DB) {
 			friends.POST("/request", SendFriendRequest(db))                // Send friend request
 			friends.POST("/request/:id/accept", AcceptFriendRequest(db))   // Accept request
 			friends.POST("/request/:id/decline", DeclineFriendRequest(db)) // Decline request
+			friends.POST("/check", CheckFriendship(db))                 // Check if two users are friends
 			friends.DELETE("/:id", RemoveFriend(db))                       // Remove friend
 		}
 
