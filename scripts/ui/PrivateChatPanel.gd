@@ -34,6 +34,7 @@ signal messages_loaded(messages: Array)
 var is_conversation_visible: bool = false
 var last_clicked_friend_id: String = ""
 var current_chat_is_friend: Variant = null  # unknown until checked
+# record Non friend message count in the current conversation to avoid unnecessary checks
 var non_friend_sent_counts: Dictionary = {}  # friend_id -> sent count
 
 var NON_FRIEND_MESSAGE_LIMIT: int = 3 # Max messages allowed to non-friends
@@ -262,7 +263,7 @@ func _open_conversation(conversation: Dictionary) -> void:
 	if not non_friend_sent_counts.has(friend_user_id):
 		non_friend_sent_counts[friend_user_id] = 0
 
-	# _update_chat_restriction_ui(friend_user_id, friend_username)
+	_update_chat_restriction_ui(friend_user_id, friend_username)
 
 	if not current_chat_is_friend:
 		print("⚠️ You are not friends with ", friend_username, ". Only 3 messages allowed.")
@@ -304,10 +305,6 @@ func _open_conversation(conversation: Dictionary) -> void:
 	
 	print("✨ Loading new conversation with: ", friend_username, " (ID: ", friend_user_id, ")")
 	
-	# Switch to the conversation channel for this friend
-	if private_chat_system and friend_user_id != "":
-		private_chat_system.switch_conversation(friend_user_id, friend_username)
-		print("✓ Switched to conversation channel for: ", friend_username)
 	
 	# Update chat header
 	if chat_header:
@@ -321,11 +318,24 @@ func _open_conversation(conversation: Dictionary) -> void:
 	# Clear input
 	if message_input:
 		message_input.clear()
+
+	# Switch to the conversation channel for this friend
+	if private_chat_system and friend_user_id != "":
+		private_chat_system.switch_conversation(friend_user_id, friend_username)
+		print("✓ Switched to conversation channel for: ", friend_username)
+	
 	
 	# Note: switch_conversation() already calls load_messages() internally
 	# so we don't need to call it again here
 
 func _update_chat_restriction_ui(friend_user_id: String, friend_username: String) -> void:
+	if current_chat_is_friend == null:
+		print("⚠️ Friendship status unknown for ", friend_username)
+		send_button.disabled = true
+		message_input.editable = false
+		message_input.placeholder_text = "Checking friendship status..."
+		return
+	
 	if current_chat_is_friend:
 		send_button.disabled = false
 		message_input.editable = true
@@ -333,9 +343,12 @@ func _update_chat_restriction_ui(friend_user_id: String, friend_username: String
 		return
 
 	# avoid send message if not friend when 3 messages already sent
-	send_button.disabled = true
-	message_input.editable = false
-	message_input.placeholder_text = "You are not friends with %s. Only %d messages allowed." % [friend_username, NON_FRIEND_MESSAGE_LIMIT]
+	var sent_count = non_friend_sent_counts.get(friend_user_id, 0)
+	if sent_count >= NON_FRIEND_MESSAGE_LIMIT:
+		send_button.disabled = true
+		message_input.editable = false
+		message_input.placeholder_text = "You are not friends with %s. Only %d messages allowed." % [friend_username, NON_FRIEND_MESSAGE_LIMIT]
+		return
 
 func _on_messages_loaded(messages: Array) -> void:
 	print("📧 Messages loaded: ", messages.size())
@@ -369,9 +382,8 @@ func _on_messages_loaded(messages: Array) -> void:
 				sent_count += 1
 			if sent_count >= NON_FRIEND_MESSAGE_LIMIT:
 				break
-		if sent_count >= NON_FRIEND_MESSAGE_LIMIT:
-			_update_chat_restriction_ui(friend_user_id, friend_username)	
-
+		non_friend_sent_counts[friend_user_id] = sent_count
+	_update_chat_restriction_ui(friend_user_id, friend_username)
 	# Display each message
 	for msg in messages:
 		var from_user_id = msg.get("from_user_id", "")
