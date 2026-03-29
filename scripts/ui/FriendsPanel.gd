@@ -523,7 +523,7 @@ func _create_friend_item(friend: Dictionary) -> PanelContainer:
 	
 	return panel
 
-func _on_friend_item_gui_input(friend: Dictionary, event: InputEvent) -> void:
+func _on_friend_item_gui_input(event: InputEvent, friend: Dictionary) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		print("Friend item clicked: ", friend.get("username", ""))
 		emit_signal("friend_selected", friend)

@@ -154,27 +154,24 @@ func _send_to_server(action: String, data: Dictionary) -> void:
 	print("📡 Sent to server: ", json_str)
 
 func _add_message_to_local(message_data: Dictionary) -> bool:
-	# Add a message to the appropriate conversation's message array
-	# Returns true if message was added, false if it was a duplicate
 	var from_user_id = message_data.get("from_user_id", "")
 	var to_user_id = message_data.get("to_user_id", "")
-	var current_user_id = user_system.get_current_user_id()
-	
-	# Determine which conversation this message belongs to
-	var conversation_partner = from_user_id if from_user_id != current_user_id else to_user_id
-	
-	# Initialize array if it doesn't exist
+
+	var auth = _get_cloud_auth()
+	var current_user_id = auth.get_user_id() if auth else user_system.get_current_user_id()
+
+	var conversation_partner = to_user_id if from_user_id == current_user_id else from_user_id
+
 	if not all_conversation_messages.has(conversation_partner):
 		all_conversation_messages[conversation_partner] = []
-	
-	# Check if message already exists (avoid duplicates)
+
 	var message_id = message_data.get("id", "")
 	var already_exists = false
 	for existing_msg in all_conversation_messages[conversation_partner]:
 		if existing_msg.get("id", "") == message_id:
 			already_exists = true
 			break
-	
+
 	if not already_exists:
 		all_conversation_messages[conversation_partner].append({
 			"id": message_id,
@@ -186,15 +183,9 @@ func _add_message_to_local(message_data: Dictionary) -> bool:
 			"from_user": null,
 			"from_username": message_data.get("from_username", "")
 		})
-		print("📝 Added message to conversation %s: %s" % [conversation_partner, message_data.get("content", "")])
-		
-		# Don't emit messages_loaded here - let message_received signal handle UI updates
-		# This prevents the message from being added twice to the UI
-		
 		return true
-	else:
-		print("⚠️ Duplicate message ignored: %s" % message_data.get("content", ""))
-		return false
+
+	return false
 
 func _on_data_received(data: String) -> void:
 	# Handle WebSocket message from backend
