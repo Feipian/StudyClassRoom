@@ -134,6 +134,58 @@ func clear_friendship_cache() -> void:
 	friendship_cache.clear()
 	print("🗑️ Friendship cache cleared")
 
+func invalidate_friendship_cache(user1: String, user2: String) -> void:
+	"""Invalidate one friendship cache entry so next check fetches fresh status."""
+	if user1.is_empty() or user2.is_empty():
+		return
+	var cache_key = _make_cache_key(user1, user2)
+	if friendship_cache.has(cache_key):
+		friendship_cache.erase(cache_key)
+		print("🗑️ Friendship cache invalidated for ", cache_key)
+
+## Send a friend request to another user.
+## Returns one of: ok, already_pending, already_friends, error
+func send_friend_request(recipient_id: String) -> String:
+	if recipient_id.is_empty():
+		return "error"
+
+	var http = HTTPRequest.new()
+	add_child(http)
+
+	var url = BACKEND_URL + "/friends/request"
+	var headers = [
+		"Content-Type: application/json",
+		"Authorization: Bearer " + get_token()
+	]
+
+	var username = current_username
+	if username == "":
+		username = current_user_data.get("username", "")
+
+	var body = JSON.stringify({
+		"from_user_name": username,
+		"recipient_id": recipient_id
+	})
+
+	http.request(url, headers, HTTPClient.METHOD_POST, body)
+	var result = await http.request_completed
+	http.queue_free()
+
+	var status_code = result[1]
+	if status_code == 201:
+		print("✅ Friend request sent to ", recipient_id)
+		return "ok"
+
+	if status_code == 409:
+		var parsed = _parse_json(result[3].get_string_from_utf8())
+		var error_msg = str(parsed.get("error", "")) if parsed else ""
+		if error_msg.to_lower().find("already friends") != -1:
+			return "already_friends"
+		return "already_pending"
+
+	print("⚠️ Failed to send friend request: HTTP ", status_code)
+	return "error"
+
 ## Login user and receive JWT token
 func login_user(username: String, password: String) -> void:
 	print("🔐 Logging in: ", username)

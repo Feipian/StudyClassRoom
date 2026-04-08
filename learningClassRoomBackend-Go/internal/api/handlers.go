@@ -594,6 +594,29 @@ func AcceptFriendRequest(db *gorm.DB) echo.HandlerFunc {
 
 		log.Printf("✅ Friend request %s accepted. Friendship created between %s and %s", requestID, friendRequest.FromUserID, friendRequest.ToUserID)
 
+		fromPayload := map[string]interface{}{
+			"type":              "friendship_updated",
+			"event":             "accepted",
+			"friend_user_id":    friendRequest.ToUserID,
+			"friend_request_id": requestID,
+			"at":                time.Now().UTC().Format(time.RFC3339),
+		}
+		if err := PublishUserEvent(friendRequest.FromUserID, fromPayload); err != nil {
+			log.Printf("⚠️ Failed to publish friendship update to user %s: %v", friendRequest.FromUserID, err)
+		}
+
+		toPayload := map[string]interface{}{
+			"type":              "friendship_updated",
+			"event":             "accepted",
+			"friend_user_id":    friendRequest.FromUserID,
+			"friend_request_id": requestID,
+			"at":                time.Now().UTC().Format(time.RFC3339),
+		}
+		// check publish
+		if err := PublishUserEvent(friendRequest.ToUserID, toPayload); err != nil {
+			log.Printf("⚠️ Failed to publish friendship update to user %s: %v", friendRequest.ToUserID, err)
+		}
+
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"message":    "Friend request accepted",
 			"friendship": friendship,

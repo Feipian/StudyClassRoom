@@ -9,6 +9,7 @@ signal unread_count_updated(count: int)
 signal message_sent_successfully
 # use this signal to notify UI of new incoming messages in real-time (if implemented)
 signal message_received(new_message: Dictionary)
+signal friendship_updated(event_data: Dictionary)
 
 # Backend connection
 const BACKEND_URL = "http://localhost/api/v1"
@@ -220,6 +221,15 @@ func _on_data_received(data: String) -> void:
 					print("🔇 Skipped emitting signal for duplicate message")
 			else:
 				print("⚠️ Invalid message format in WebSocket data")
+		elif msg_type == "friendship_updated":
+			var event_data = {
+				"event": parse_data.get("event", ""),
+				"friend_user_id": parse_data.get("friend_user_id", ""),
+				"friend_request_id": parse_data.get("friend_request_id", ""),
+				"at": parse_data.get("at", "")
+			}
+			print("🤝 Friendship update received via WebSocket: ", event_data)
+			friendship_updated.emit(event_data)
 		else:
 			print("⚠️ Unknown message type: ", msg_type)
 	else:

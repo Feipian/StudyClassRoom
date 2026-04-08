@@ -99,6 +99,26 @@ func handleConnections(db *gorm.DB) func(w http.ResponseWriter, r *http.Request)
 				log.Printf("🔍 Subscription request from user %s to friend %s", currentUserID, friendID)
 				connectionMutex.Unlock()
 
+				userEventChannel := fmt.Sprintf("user_events_%s", currentUserID)
+				subscriptionMutex.Lock()
+				if _, exists := activeSubscriptions[userEventChannel]; !exists {
+					log.Printf("🔔 Redis Subscribing to user event channel: %s", userEventChannel)
+					userEventPubSub := rdb.Subscribe(ctx, userEventChannel)
+					activeSubscriptions[userEventChannel] = userEventPubSub
+					go func(ch string, ps *redis.PubSub, ws *websocket.Conn) {
+						defer ps.Close()
+						channel := ps.Channel()
+						for msg := range channel {
+							if err := ws.WriteMessage(websocket.TextMessage, []byte(msg.Payload)); err != nil {
+								log.Printf("❌ WebSocket error sending user event channel %s: %v", ch, err)
+								return
+							}
+						}
+						log.Printf("🧹 User event channel listener closed for %s", ch)
+					}(userEventChannel, userEventPubSub, ws)
+				}
+				subscriptionMutex.Unlock()
+
 				// Create channel name (consistent ordering)
 				users := []string{currentUserID, friendID}
 				sort.Strings(users)
@@ -277,6 +297,15 @@ func main() {
 		log.Fatalf("❌ Failed to connect to Redis at %s: %v", redisAddr, err)
 	}
 	log.Printf("✅ Connected to Redis at %s", redisAddr)
+
+	api.SetUserEventPublisher(func(userID string, payload map[string]interface{}) error {
+		channelName := fmt.Sprintf("user_events_%s", userID)
+		payloadBytes, err := json.Marshal(payload)
+		if err != nil {
+			return err
+		}
+		return rdb.Publish(ctx, channelName, string(payloadBytes)).Err()
+	})
 
 	// 2. Define the Chat Route
 	// http.HandleFunc("/ws", handleConnections)

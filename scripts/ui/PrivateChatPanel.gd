@@ -38,6 +38,7 @@ var current_chat_is_friend: Variant = null  # unknown until checked
 var non_friend_sent_counts: Dictionary = {}  # friend_id -> sent count
 
 var NON_FRIEND_MESSAGE_LIMIT: int = 3 # Max messages allowed to non-friends
+var make_friend_button: Button = null
 
 func _ready() -> void:
 	# Connect to message receive websocket
@@ -76,6 +77,9 @@ func _ready() -> void:
 	if private_chat_system.has_signal("message_received"):
 		private_chat_system.message_received.connect(_on_message_received)
 		print("✓ Connected to private_chat_system.message_received")
+	if private_chat_system.has_signal("friendship_updated"):
+		private_chat_system.friendship_updated.connect(_on_friendship_updated)
+		print("✓ Connected to private_chat_system.friendship_updated")
 	
 	# Connect UI signals (with null checks)
 	if send_button:
@@ -97,6 +101,15 @@ func _ready() -> void:
 	# Load conversations on startup
 	await get_tree().process_frame
 	_load_conversations()
+
+	# Add a button in chat area for non-friend conversations
+	var chat_vbox = $VBoxContainer/HBoxContainer/ChatArea/VBoxContainer
+	if chat_vbox:
+		make_friend_button = Button.new()
+		make_friend_button.text = "Make Friend"
+		make_friend_button.visible = false
+		make_friend_button.pressed.connect(_on_make_friend_pressed)
+		chat_vbox.add_child(make_friend_button)
 
 	## Start refresh timer (polling every 2 seconds)
 	#_refresh_timer = Timer.new()
@@ -178,6 +191,49 @@ func _resolve_friendship_and_apply(friend_user_id: String, friend_username: Stri
 		non_friend_sent_counts[friend_user_id] = 0
 
 	_update_chat_restriction_ui(friend_user_id, friend_username)
+
+func refresh_current_chat_restrictions(force_reload_messages: bool = false) -> void:
+	if current_selected_user.is_empty():
+		return
+
+	var friend_user_id = current_selected_user.get("other_user_id",
+		current_selected_user.get("user_id",
+		current_selected_user.get("id", "")))
+	var friend_username = current_selected_user.get("username", "Unknown")
+	if friend_username == "Unknown":
+		friend_username = current_selected_user.get("other_username",
+			current_selected_user.get("name", "Unknown"))
+
+	if friend_user_id.is_empty():
+		return
+
+	await _resolve_friendship_and_apply(friend_user_id, friend_username)
+
+	if force_reload_messages and private_chat_system:
+		private_chat_system.load_messages(friend_user_id)
+
+func _on_friendship_updated(event_data: Dictionary) -> void:
+	if current_selected_user.is_empty():
+		return
+
+	var updated_friend_user_id = event_data.get("friend_user_id", "")
+	if updated_friend_user_id == "":
+		return
+
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	if cloud_auth and cloud_auth.has_method("invalidate_friendship_cache"):
+		var my_user_id = cloud_auth.get_user_id()
+		cloud_auth.invalidate_friendship_cache(my_user_id, updated_friend_user_id)
+
+	var current_friend_user_id = current_selected_user.get("other_user_id",
+		current_selected_user.get("user_id",
+		current_selected_user.get("id", "")))
+
+	if updated_friend_user_id != current_friend_user_id:
+		return
+
+	print("🔄 Friendship update matches active chat user. Refreshing restrictions now...")
+	await refresh_current_chat_restrictions(false)
 
 func _on_conversations_loaded(convs: Array) -> void:
 	"""Display list of friends to chat with"""
@@ -334,13 +390,22 @@ func _update_chat_restriction_ui(friend_user_id: String, friend_username: String
 		send_button.disabled = true
 		message_input.editable = false
 		message_input.placeholder_text = "Checking friendship status..."
+		if make_friend_button:
+			make_friend_button.visible = false
 		return
 	
 	if current_chat_is_friend:
 		send_button.disabled = false
 		message_input.editable = true
 		message_input.placeholder_text = "Type a message..."
+		if make_friend_button:
+			make_friend_button.visible = false
 		return
+
+	if make_friend_button:
+		make_friend_button.visible = true
+		make_friend_button.disabled = false
+		make_friend_button.text = "Make Friend"
 
 	# avoid send message if not friend when 3 messages already sent
 	var sent_count = non_friend_sent_counts.get(friend_user_id, 0)
@@ -349,6 +414,43 @@ func _update_chat_restriction_ui(friend_user_id: String, friend_username: String
 		message_input.editable = false
 		message_input.placeholder_text = "You are not friends with %s. Only %d messages allowed." % [friend_username, NON_FRIEND_MESSAGE_LIMIT]
 		return
+
+	send_button.disabled = false
+	message_input.editable = true
+	message_input.placeholder_text = "Type a message... (%d/%d for non-friends)" % [sent_count, NON_FRIEND_MESSAGE_LIMIT]
+
+func _on_make_friend_pressed() -> void:
+	if current_selected_user.is_empty():
+		return
+
+	var cloud_auth = get_tree().root.get_node_or_null("CloudAuthSystem")
+	if not cloud_auth:
+		return
+
+	var friend_user_id = current_selected_user.get("other_user_id",
+		current_selected_user.get("user_id",
+		current_selected_user.get("id", "")))
+	if friend_user_id.is_empty():
+		return
+
+	if make_friend_button:
+		make_friend_button.disabled = true
+		make_friend_button.text = "Sending..."
+
+	var result = await cloud_auth.send_friend_request(friend_user_id)
+	match result:
+		"ok":
+			if make_friend_button:
+				make_friend_button.text = "Request Sent"
+		"already_pending":
+			if make_friend_button:
+				make_friend_button.text = "Request Pending"
+		"already_friends":
+			await refresh_current_chat_restrictions(false)
+		_:
+			if make_friend_button:
+				make_friend_button.text = "Try Again"
+				make_friend_button.disabled = false
 
 func _on_messages_loaded(messages: Array) -> void:
 	print("📧 Messages loaded: ", messages.size())
