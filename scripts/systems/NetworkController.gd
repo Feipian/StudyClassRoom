@@ -17,6 +17,26 @@ const MAX_CONNECTIONS = 20
 # with the keys being each player's unique IDs.
 var players = {}
 
+# define a websocket client for server discovery
+var socket = WebSocketPeer.new()  # WebSocketPeer is the correct class for client connections in Godot 4
+var backend_url = "ws://127.0.0.1/ws"  # Updated for Docker: nginx proxies / to backend:8080
+
+func connect_to_backend():
+	# Check current state before attempting connection
+	var current_state = socket.get_ready_state()
+	if current_state == WebSocketPeer.STATE_CONNECTING:
+		print("⚠️ Already connecting to backend, skipping...")
+		return
+	elif current_state == WebSocketPeer.STATE_OPEN:
+		print("✅ Already connected to backend")
+		return
+	
+	var err = socket.connect_to_url(backend_url)
+	if err != OK:
+		print("❌ Failed to connect to backend: ", err)
+		return
+	print("🔌 Connecting to backend at ", backend_url)
+
 # This is the local player info. This should be modified locally
 # before the connection is made. It will be passed to every other peer.
 # For example, the value of "name" can be set to something the player
@@ -53,11 +73,68 @@ func _ready():
 	multiplayer.connection_failed.connect(_on_connected_fail)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 
+	# initialize websocket connection to backend for server discovery
+	var err = socket.connect_to_url(backend_url)
+	if err != OK:
+		print("Failed to connect to backend: ", err)
+	else:
+		var timeOutMax = 5.0
+		var timeOutStart = 0.0
+		
+		print("Connecting to backend at ", backend_url)
+		# Wait for connection to establish (STATE_OPEN) or fail (STATE_CLOSED)
+		while socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING and timeOutStart < timeOutMax:
+			socket.poll()
+			print("WebSocket state: ", socket.get_ready_state())  # Debug: print state each poll
+			await get_tree().process_frame
+			timeOutStart += get_process_delta_time()
+		
+		var final_state = socket.get_ready_state()
+		if final_state == WebSocketPeer.STATE_OPEN:
+			#send data
+			print("Sending test message to backend...")
+			socket.send_text("Hello from NetworkController!")
+		else:
+			print("❌ Connection failed. Final state: ", final_state, " (0=Connecting, 1=Open, 2=Closing, 3=Closed)")
+			if final_state == WebSocketPeer.STATE_CLOSED:
+				print("Close code: ", socket.get_close_code(), " Reason: ", socket.get_close_reason())
+			
+
+func handle_backend_message(_msg: String) -> void:
+	# Handle incoming messages from the backend if needed
+	# Currently just logging, but can be extended for server responses
+	print("📨 Backend message: ", _msg)
+
+var reconnect_timmer : float = 0.0
+const reconnect_Delay : float = 5.0 # try reconnect every 5 seconds
+
 func _process(_delta: float) -> void:
-	"""Process network events - required for ENet to work properly"""
-	# The multiplayer peer automatically handles events when set,
-	# but this ensures proper event pumping
-	pass
+	# Don't poll the WebSocket here - let PrivateChatSystem handle WebSocket polling
+	# socket.poll()  # Commented out to avoid conflicts with PrivateChatSystem
+	
+	var state = socket.get_ready_state()
+	match state:
+		WebSocketPeer.STATE_OPEN:
+			reconnect_timmer = 0.0
+			# Don't handle packets here - let PrivateChatSystem handle WebSocket messages
+			pass
+		WebSocketPeer.STATE_CONNECTING:
+			print("WebSocket connecting...")
+		WebSocketPeer.STATE_CLOSED:
+			var code = socket.get_close_code()
+			print("WebSocket closed with code: ", code)
+			print("WebSocket connection closed")
+			
+			# handle reconnect logic
+			reconnect_timmer += _delta
+			if reconnect_timmer >= reconnect_Delay:
+				print("🔄 Attempting to reconnect to backend...")
+				reconnect_timmer = 0.0
+				connect_to_backend()
+		WebSocketPeer.STATE_CLOSING:
+			print("WebSocket closing...")
+				
+			
 
 func set_client_generate_role_on_connect(enabled: bool) -> void:
 	client_generate_role_on_connect = enabled

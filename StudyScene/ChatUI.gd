@@ -8,11 +8,15 @@ extends CanvasLayer
 @onready var chat_panel: PanelContainer = %ChatPanel
 @onready var chat_toggle_button: Button = %ChatToggleButton
 @onready var friend_toggle_button: Button = %FriendToggleButton  # new button reference
+var private_chat_panel: PanelContainer = null  # instantiated at runtime like FriendsPanel
+var private_chat_toggle_button: Button = null
+var private_chat_panel_container: CenterContainer = null
 
 var chat_manager: Node
 var chat_visible: bool = true
 var friends_panel: PanelContainer = null
 var friends_visible: bool = false
+var private_chat_panel_active: bool = false  # Track if private chat panel is open (blocks player input)
 
 func _ready() -> void:
 	print("=== ChatUI _ready() ===")
@@ -25,7 +29,23 @@ func _ready() -> void:
 	print("chat_panel: ", chat_panel)
 	print("chat_toggle_button: ", chat_toggle_button)
 	print("friend_toggle_button: ", friend_toggle_button)
+	print("private_chat_panel (from scene): ", private_chat_panel)
 	
+	# DEBUG: Compare ChatPanel (visible white box) vs PrivateChatPanel
+	if chat_panel:
+		print("=== ChatPanel DEBUG ===")
+		print("  size=", chat_panel.size, " pos=", chat_panel.position)
+		print("  visible=", chat_panel.visible)
+		print("  get_rect()=", chat_panel.get_rect())
+		print("  anchors=", chat_panel.anchor_left, ",", chat_panel.anchor_top, ",", chat_panel.anchor_right, ",", chat_panel.anchor_bottom)
+		print("  modulate=", chat_panel.modulate, " self_modulate=", chat_panel.self_modulate)
+		print("  mouse_filter=", chat_panel.mouse_filter)
+	
+	# Find private chat nodes using direct paths
+	private_chat_toggle_button = get_node_or_null("PrivateChatToggleButton")
+	print("private_chat_toggle_button: ", private_chat_toggle_button)
+	print("private_chat_panel_container: ", private_chat_panel_container)
+
 	# fallback in case the % shortcut failed (scene may have been edited)
 	if not friend_toggle_button:
 		friend_toggle_button = get_node_or_null("/root/StudyScene/CanvasLayer/FriendToggleButton")
@@ -38,36 +58,49 @@ func _ready() -> void:
 	if friend_toggle_button and not friend_toggle_button.pressed.is_connected(_on_friend_toggle_pressed):
 		friend_toggle_button.pressed.connect(_on_friend_toggle_pressed)
 		print("✓ Connected friend toggle button")
+	if private_chat_toggle_button and not private_chat_toggle_button.pressed.is_connected(_on_private_chat_toggle_pressed):
+		private_chat_toggle_button.pressed.connect(_on_private_chat_toggle_pressed)
+		print("✓ Connected private chat toggle button")
+	
+	# Connect PrivateChatPanel close signal - done inside _load_private_chat_panel()
 
 	# Find or create ChatManager from scene
 	chat_manager = get_tree().root.get_node_or_null("ChatManager")
+	print("Initial ChatManager search: ", chat_manager)
+	
 	if not chat_manager:
-		print("Creating ChatManager from scene...")
+		print("ChatManager not found at root, creating...")
+		# Try loading from res://core/ChatManager.tscn first
 		var chat_manager_scene = load("res://core/ChatManager.tscn")
-		print("chat_manager_scene type=", typeof(chat_manager_scene), " value=", chat_manager_scene)
 		if chat_manager_scene:
+			print("✓ ChatManager.tscn loaded, instantiating...")
 			chat_manager = chat_manager_scene.instantiate()
 			if chat_manager:
 				chat_manager.name = "ChatManager"
 				get_tree().root.add_child(chat_manager)
-				print("✓ ChatManager created from scene")
+				await get_tree().process_frame  # Wait one frame for _ready()
+				print("✓ ChatManager created from tscn and added to root")
 			else:
-				print("❌ ERROR: chat_manager_scene.instantiate() returned null")
+				print("❌ ERROR: ChatManager.tscn.instantiate() failed")
 		else:
-			print("❌ ERROR: Could not load ChatManager.tscn")
-			# fallback: try manual creation using script (less ideal but works)
+			print("❌ ERROR: ChatManager.tscn not found at res://core/ChatManager.tscn")
+		
+		# If still null, try fallback
+		if not chat_manager:
+			print("Trying fallback: manual ChatManager creation...")
 			var manual = Node.new()
-			manual.set_script(load("res://core/ChatManager.gd"))
-			if manual.get_script():
+			var script = load("res://scenes/chat/ChatManager.gd")
+			if script:
+				manual.set_script(script)
 				manual.name = "ChatManager"
 				get_tree().root.add_child(manual)
 				chat_manager = manual
-				print("✓ ChatManager manually created as fallback")
+				await get_tree().process_frame  # Wait for _ready()
+				print("✓ ChatManager created manually and added to root")
 			else:
-				print("❌ Fallback ChatManager script load failed too")
-		
+				print("❌ ERROR: ChatManager.gd script not found at res://scenes/chat/ChatManager.gd")
 	else:
-		print("✓ Found existing ChatManager")
+		print("✓ Found existing ChatManager at root")
 
 	# Connect chat signals (now ChatManager script is properly loaded)
 	if chat_manager and chat_manager.has_signal("message_received"):
@@ -96,6 +129,7 @@ func _ready() -> void:
 
 	# After chat_manager created, load friends panel (always run)
 	_load_friends_panel()
+	_load_private_chat_panel()
 	
 	print("=== ChatUI ready complete ===")
 
@@ -153,6 +187,43 @@ func _load_friends_panel() -> void:
 	else:
 		print("❌ panel_scene not a PackedScene (got", typeof(panel_scene), ") - looked in:", tried_paths)
 
+func _load_private_chat_panel() -> void:
+	# Instantiate PrivateChatPanel at runtime — added directly to self (the CanvasLayer)
+	var panel_scene = load("res://scenes/chat/PrivateChatPanel.tscn")
+	if not panel_scene:
+		print("❌ Could not load res://scenes/chat/PrivateChatPanel.tscn")
+		return
+	
+	private_chat_panel = panel_scene.instantiate() as PanelContainer
+	if not private_chat_panel:
+		print("❌ Failed to instantiate PrivateChatPanel")
+		return
+	
+	# Use anchors to fill most of the screen — this works regardless of layout timing
+	# Anchors are in 0.0-1.0 range relative to the CanvasLayer viewport
+	private_chat_panel.set_anchors_preset(Control.PRESET_CENTER)
+	private_chat_panel.custom_minimum_size = Vector2(900, 600)
+	private_chat_panel.z_index = 202
+	private_chat_panel.visible = true
+	
+	# Add directly to self (the CanvasLayer)
+	add_child(private_chat_panel)
+	
+	# After adding to tree, force the size and position via offset
+	# CENTER preset sets anchor to 0.5/0.5 — then offset by half the size
+	private_chat_panel.offset_left = -450.0
+	private_chat_panel.offset_top = -300.0
+	private_chat_panel.offset_right = 450.0
+	private_chat_panel.offset_bottom = 300.0
+	
+	private_chat_panel.move_to_front()
+	print("✓ PrivateChatPanel added to CanvasLayer, anchor=CENTER, size=900x600, z_index=202")
+	
+	# Connect close signal
+	if private_chat_panel.has_signal("panel_closed"):
+		private_chat_panel.panel_closed.connect(_on_private_chat_panel_closed)
+		print("✓ Connected private_chat_panel.panel_closed")
+
 func _on_chat_toggle_pressed() -> void:
 	"""Toggle chat visibility"""
 	chat_visible = not chat_visible
@@ -183,12 +254,23 @@ func _on_friend_toggle_pressed() -> void:
 	else:
 		print("ERROR: friends_panel is null!")
 
+func _on_private_chat_toggle_pressed() -> void:
+	"""Toggle private chat panel visibility"""
+	if private_chat_panel:
+		private_chat_panel.visible = !private_chat_panel.visible
+		if private_chat_panel.visible:
+			print("✓ Private chat panel shown")
+		else:
+			print("✓ Private chat panel hidden")
+	else:
+		print("⚠️ WARNING: private_chat_panel is null!")
+
 func _on_send_pressed() -> void:
 	"""Send button clicked"""
 	if chat_input:
 		_send_message()
 
-func _on_input_submitted(new_text: String) -> void:
+func _on_input_submitted(_new_text: String) -> void:
 	"""Enter key pressed in input field"""
 	_send_message()
 
@@ -260,16 +342,84 @@ func _display_message(sender_id: int, sender_name: String, message: String) -> v
 		chat_log.scroll_vertical = int(scroll_bar.max_value)
 		print("✓ Scrolled to bottom")
 
+
 func _on_friend_selected(friend: Dictionary) -> void:
+	
 	# Called when a friend item is clicked in the friends panel
-	var name = friend.get("username", "")
-	if name != "":
-		print("Friend selected for chat: %s" % name)
-		# prefill input or set chat target
-		if chat_input:
-			chat_input.text = "@%s " % name
-			chat_input.grab_focus()
-	# optionally hide panel after selection
+	var friend_name = friend.get("username", "")
+	print("💬 Friend selected: %s" % friend_name)
+
+	if not private_chat_panel:
+		print("❌ private_chat_panel is null! Check StudyScene.tscn has PrivateChatPanel node")
+		return
+
+	# Show the private chat panel — z_index=202 ensures it's above everything
+	private_chat_panel.z_index = 202
+	private_chat_panel.visible = true
+	private_chat_panel.move_to_front()
+	print("✓ Private chat panel shown at pos: ", private_chat_panel.position, " size: ", private_chat_panel.size)
+	print("  visible=", private_chat_panel.visible, " z_index=", private_chat_panel.z_index)
+	print("  parent=", private_chat_panel.get_parent(), " in_tree=", private_chat_panel.is_inside_tree())
+
+	# Load the conversation with this friend
+	if private_chat_panel.has_method("set_current_user"):
+		private_chat_panel.set_current_user(friend)
+		print("✓ Conversation loaded for: ", friend_name)
+	else:
+		print("⚠️ Could not load conversation (no set_current_user method)")
+
+	# Block all player input while chat panel is open (Issue #35)
+	private_chat_panel_active = true
+	get_tree().root.set_input_as_handled()  # Consume the click event
+	print("⏸️ Player input blocked - private chat panel active")
+
+	# Hide the friends panel and chat panel (and toggle buttons)
+	_hide_toggle_buttons()
+	
 	friends_visible = false
 	if friends_panel:
 		friends_panel.visible = false
+		print("✓ Friends panel hidden")
+
+	# Hide chat panel so it doesn't overlap
+	if chat_panel:
+		chat_panel.visible = false
+		print("✓ Chat panel hidden")
+	
+
+
+func _on_private_chat_panel_closed() -> void:
+	"""Called when PrivateChatPanel closes"""
+	print("🔚 Private chat panel closed")
+	
+	# Re-enable player input (Issue #35)
+	private_chat_panel_active = false
+	print("▶️ Player input re-enabled")
+	
+	# Show toggle buttons again
+	_show_toggle_buttons()
+	
+	# Show chat panel and friends panel if they were visible before
+	if chat_visible and chat_panel:
+		chat_panel.visible = true
+		print("✓ Chat panel shown")
+	
+	if friends_visible and friends_panel:
+		friends_panel.visible = true
+		print("✓ Friends panel shown")
+
+
+func _hide_toggle_buttons() -> void:
+	"""Hide the chat and friends toggle buttons"""
+	if chat_toggle_button:
+		chat_toggle_button.visible = false
+	if friend_toggle_button:
+		friend_toggle_button.visible = false
+
+
+func _show_toggle_buttons() -> void:
+	"""Show the chat and friends toggle buttons"""
+	if chat_toggle_button:
+		chat_toggle_button.visible = true
+	if friend_toggle_button:
+		friend_toggle_button.visible = true

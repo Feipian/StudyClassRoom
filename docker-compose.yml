@@ -1,19 +1,26 @@
 version: '3.8'
 
 services:
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
   backend:
     build:
       context: ./learningClassRoomBackend-Go
       dockerfile: Dockerfile
-    container_name: learning-classroom-backend
+    # container_name: learning-classroom-backend
     ports:
-      - "8080:8080"
+      - "8080"
+    # deploy:
+    #     replicas: 2
     environment:
+      - REDIS_ADDR=redis:6379
       - PORT=8080
-      - DATABASE_PATH=./classroom.db
+      - DB_PATH=/app/cmd/server/classroom.db
       - JWT_SECRET=your-super-secret-jwt-key-change-this-in-production-to-at-least-32-chars
     volumes:
-      - ./learningClassRoomBackend-Go/classroom.db:/app/classroom.db
+      - ./learningClassRoomBackend-Go/cmd/server:/app/cmd/server
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/health"]
@@ -21,3 +28,14 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    depends_on:
+      - redis
+  
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend

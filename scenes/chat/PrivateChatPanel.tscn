@@ -1,0 +1,111 @@
+[gd_scene load_steps=3 format=3 uid="uid://crwbjety2xove"]
+
+[ext_resource type="Script" uid="uid://dvt7qn8hrstya" path="res://scripts/ui/PrivateChatPanel.gd" id="1_private_chat_panel"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chatpanel"]
+bg_color = Color(0.12, 0.12, 0.18, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.4, 0.6, 1, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="PrivateChatPanel" type="PanelContainer"]
+custom_minimum_size = Vector2(900, 600)
+offset_right = 900.0
+offset_bottom = 600.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_chatpanel")
+script = ExtResource("1_private_chat_panel")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="UnreadLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+text = "📬 Unread: 0"
+horizontal_alignment = 1
+
+[node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ConversationList" type="VBoxContainer" parent="VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBoxContainer/HBoxContainer/ConversationList"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "👥 Friends"
+
+[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer/HBoxContainer/ConversationList"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="FriendsVBox" type="VBoxContainer" parent="VBoxContainer/HBoxContainer/ConversationList/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ChatArea" type="VBoxContainer" parent="VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ChatHeader" type="Label" parent="VBoxContainer/HBoxContainer/ChatArea"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "💬 Chat"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="VBoxContainer/HBoxContainer/ChatArea"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ScrollContainer" type="ScrollContainer" parent="VBoxContainer/HBoxContainer/ChatArea/VBoxContainer"]
+custom_minimum_size = Vector2(0, 300)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MessagesVBox" type="VBoxContainer" parent="VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/ScrollContainer"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer/HBoxContainer/ChatArea/VBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+
+[node name="MessageInput" type="LineEdit" parent="VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Type a message..."
+clear_button_enabled = true
+
+[node name="SendButton" type="Button" parent="VBoxContainer/HBoxContainer/ChatArea/VBoxContainer/HBoxContainer"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Send 📤"
+
+[node name="CloseButton" type="Button" parent="VBoxContainer/HBoxContainer/ChatArea"]
+custom_minimum_size = Vector2(40, 30)
+layout_mode = 2
+size_flags_vertical = 0
+tooltip_text = "Close private chat"
+text = "✕"

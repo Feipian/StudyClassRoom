@@ -11,15 +11,16 @@ config_version=5
 [application]
 
 config/name="Learning_ClassRoom"
-run/main_scene="uid://ciu8nebefbrad"
+run/main_scene="res://scenes/login/LoginScreen.tscn"
 config/features=PackedStringArray("4.4", "C#", "Mobile")
 config/icon="res://icon.svg"
 
 [autoload]
 
 BackendLauncher="*res://scripts/managers/BackendLauncher.gd"
-SoundManager="*res://soundManager.gd"
+SoundManager="*res://scripts/systems/soundManager.gd"
 NetworkController="*res://scripts/systems/NetworkController.gd"
+CloudAuthSystem="*res://scripts/systems/CloudAuthSystem.gd"
 
 [display]
 

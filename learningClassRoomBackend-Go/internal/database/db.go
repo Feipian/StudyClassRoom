@@ -16,7 +16,7 @@ var DB *gorm.DB
 func InitDB() (*gorm.DB, error) {
 	dbPath := os.Getenv("DB_PATH")
 	if dbPath == "" {
-		dbPath = "./classroom.db"
+		dbPath = "./cmd/server/classroom.db"
 	}
 
 	log.Printf("📂 Connecting to database at: %s", dbPath)
@@ -29,8 +29,20 @@ func InitDB() (*gorm.DB, error) {
 
 	// Auto migrate models
 	log.Println("🔄 Running database migrations...")
-	if err := db.AutoMigrate(&models.User{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Session{}, &models.FriendRequest{}, &models.Friendship{}, &models.Message{}); err != nil {
 		return nil, fmt.Errorf("failed to run migrations: %w", err)
+	}
+
+	// ✅ Add from_user_name column if it doesn't exist (for SQLite compatibility)
+	if !db.Migrator().HasColumn(&models.FriendRequest{}, "from_user_name") {
+		log.Println("📝 Adding from_user_name column to friend_requests table...")
+		if err := db.Migrator().AddColumn(&models.FriendRequest{}, "from_user_name"); err != nil {
+			log.Printf("⚠️ Warning: Failed to add from_user_name column: %v", err)
+		} else {
+			log.Println("✅ from_user_name column added successfully")
+		}
+	} else {
+		log.Println("✅ from_user_name column already exists")
 	}
 
 	log.Println("✅ Database initialized successfully")
